@@ -18,7 +18,8 @@ dependencies {
 tasks.test {
     // The structure tests read the source of every module, so a change in any of them runs the tests again.
     systemProperty("docket.root", rootDir.path)
-    inputs.files(fileTree(rootDir) { include("*/src/**/*.kt") }).withPathSensitivity(PathSensitivity.RELATIVE)
+    inputs.files(fileTree(rootDir) { include("*/src/**/*.kt", "tools/*.sh") })
+        .withPathSensitivity(PathSensitivity.RELATIVE)
 }
 
 kover {
