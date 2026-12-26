@@ -39,6 +39,12 @@ class MoneyTest {
     }
 
     @Test
+    fun `refuses a negative rate`() {
+        shouldNotThrowAny { Rate(0) }
+        shouldThrow<IllegalArgumentException> { Rate(-1) }
+    }
+
+    @Test
     fun `the split gives 14, 29 and 57`() {
         Pence(100).splitBy(listOf(Pence(1), Pence(2), Pence(4))) shouldBe listOf(Pence(14), Pence(29), Pence(57))
     }
@@ -53,5 +59,11 @@ class MoneyTest {
     fun `splits the largest amount`() {
         val weights = listOf(Pence(999_999_999), Pence(1))
         Pence(1_000_000_000).splitBy(weights) shouldBe listOf(Pence(999_999_999), Pence(1))
+    }
+
+    @Test
+    fun `refuses a split without a weight`() {
+        shouldThrow<IllegalArgumentException> { Pence(100).splitBy(emptyList()) }
+        shouldThrow<IllegalArgumentException> { Pence(100).splitBy(listOf(Pence(0), Pence(0))) }
     }
 }
