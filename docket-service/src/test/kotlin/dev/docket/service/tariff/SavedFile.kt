@@ -12,8 +12,14 @@ internal const val CODE = "1234567890"
 
 internal fun percent(amount: String) = component(amount = amount)
 
-internal fun component(expression: String = "01", amount: String = "6.0", money: String? = null, unit: String? = null) =
-    """{"expression":"$expression","amount":"$amount","money":${json(money)},"unit":${json(unit)},"qualifier":null}"""
+internal fun component(
+    expression: String = "01",
+    amount: String = "6.0",
+    money: String? = null,
+    unit: String? = null,
+    qualifier: String? = null,
+) = """{"expression":"$expression","amount":"$amount","money":${json(money)},"unit":${json(unit)},
+    "qualifier":${json(qualifier)}}"""
 
 internal fun condition(code: String, action: String, document: String? = null, amount: String? = null) =
     """{"code":"$code","action":"$action","document":${json(document)},"amount":${json(amount)}}"""

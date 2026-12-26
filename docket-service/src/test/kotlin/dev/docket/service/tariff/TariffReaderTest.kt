@@ -87,6 +87,7 @@ class TariffReaderTest {
             listOf(component(money = "GBP", unit = "DTN")),
             listOf(component(money = "GBP")),
             listOf(component(unit = "NAR")),
+            listOf(component(qualifier = "E")),
             listOf(component(expression = "04")),
             listOf(percent("6.0"), component(expression = "04", money = "GBP", unit = "DTN")),
         ).forEach { components ->
