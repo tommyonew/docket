@@ -2,7 +2,7 @@
 JAVA_HOME ?= $(shell brew --prefix openjdk@17)/libexec/openjdk.jdk/Contents/Home
 export JAVA_HOME
 
-.PHONY: test verify record no-other-test-run
+.PHONY: test verify explain record no-other-test-run
 
 # Every gate that needs no Docker.
 test:
@@ -10,6 +10,13 @@ test:
 
 # The gate of a slice. S06 adds the integration tests.
 verify: no-other-test-run test
+
+# make explain CODE=7612100000 ORIGIN=US VALUE=8000 DOCS=Y053,Y956,Y976
+# Reads the saved files only. The day is today, or ON=2026-12-26.
+ON ?= $(shell date +%F)
+explain:
+	@./gradlew --quiet :docket-service:explain \
+		--args='code=$(CODE) origin=$(ORIGIN) value=$(VALUE) docs=$(DOCS) on=$(ON)'
 
 # Needs the network. One code at a time: make record CODE=7612100000
 record:

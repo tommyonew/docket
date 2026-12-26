@@ -14,6 +14,20 @@ dependencies {
     implementation(project(":docket-domain"))
 }
 
+springBoot {
+    // `make explain` has a main function of its own.
+    mainClass = "dev.docket.service.DocketApplicationKt"
+}
+
+tasks.register<JavaExec>("explain") {
+    group = "application"
+    description = "Explains the duty on one line of goods. Easier to call as make explain."
+    classpath = sourceSets.main.get().runtimeClasspath
+    mainClass = "dev.docket.service.explain.ExplainKt"
+    workingDir = rootDir
+    defaultCharacterEncoding = "UTF-8"
+}
+
 tasks.test {
     // The golden tests read the saved tariff files, so a new recording runs them again.
     systemProperty("docket.root", rootDir.path)
