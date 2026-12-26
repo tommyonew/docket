@@ -1,6 +1,6 @@
 # Progress
 Now: S03
-Waiting for Tommy: what `assess` answers when an amount passes 10 million pounds. S03 is built on `slice/S03` without that case, and there it still ends in an exception.
+Waiting for Tommy: what `assess` answers when an amount passes 10 million pounds. It can be a customs value, a VAT value, or the duty and VAT of all lines together. S03 is built on `slice/S03` without that case: there it still ends in an exception, and only after all other reasons are solved.
 
 | Slice | Date | Commit | Decisions |
 | --- | --- | --- | --- |
