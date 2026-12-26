@@ -82,6 +82,37 @@ class AssessTest {
     }
 
     @Test
+    fun `D3 each line is looked up with its own origin`() {
+        val forUs = baseDuty(120_000, info("103", area = Area("US", setOf(US), emptySet())))
+        val forNorway = baseDuty(0, info("103", area = Area("NO", setOf(NORWAY), emptySet())))
+        val invoice = invoice(line(1, 10_000, US), line(2, 10_000, NORWAY))
+        val approvals = mapOf(1 to approval(CODE_B), 2 to approval(CODE_B))
+        val assessed = assess(invoice, approvals, tariff(entry(CODE_B, forUs, forNorway, vat(200_000))), DAY)
+        assessed.shouldBeInstanceOf<Assessed.Done>().assessment.lines.map { it.duty } shouldBe
+            listOf(Pence(1_200), Pence(0))
+    }
+
+    @Test
+    fun `D3 a standard VAT that has ended does not count`() {
+        val ended = vat(50_000, info = info("305", until = DAY.minusDays(1)))
+        lineOf(assessOneLine(baseDuty(120_000), ended, vat(200_000))).vat shouldBe Pence(2_240)
+    }
+
+    @Test
+    fun `D3 a control for another country asks for no document`() {
+        val norway = control(setOf(Y053), info = info("724", area = Area("NO", setOf(NORWAY), emptySet())))
+        lineOf(assessOneLine(baseDuty(120_000), vat(200_000), norway)).duty shouldBe Pence(1_200)
+    }
+
+    @Test
+    fun `D3 a relief or a VAT rate with a code that does not count is not listed`() {
+        val norway = Area("NO", setOf(NORWAY), emptySet())
+        val relief = Measure.Relief(info("117", area = norway), DutyAmount.Percent(Rate(0)))
+        val zero = vat(0, "VATZ", info("305", until = DAY.minusDays(1)))
+        lineOf(assessOneLine(baseDuty(120_000), vat(200_000), relief, zero)).reliefsNotClaimed shouldBe emptyList()
+    }
+
+    @Test
     fun `D4 no base duty or two of them go to a person`() {
         reasonsOf(assessOneLine(vat(200_000))) shouldBe listOf(NoSingleBaseDuty(1, 0))
         reasonsOf(assessOneLine(baseDuty(60_000), baseDuty(60_000), vat(200_000))) shouldBe

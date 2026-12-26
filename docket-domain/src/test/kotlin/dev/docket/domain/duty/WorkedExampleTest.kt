@@ -61,6 +61,25 @@ class WorkedExampleTest {
         assessment.total shouldBe Pence(303_120)
     }
 
+    /** By customs value, 101 and 304 pence here, the shares would be 0 and 2. */
+    @Test
+    fun `costs after the border are split by the value of the lines`() {
+        val small = invoice(line(1, 100), line(2, 300), transport = 5, costs = 2)
+        val done = assess(small, approvals, tariff(exampleA, exampleB), DAY).shouldBeInstanceOf<Assessed.Done>()
+        val shares = done.assessment.lines.map { line ->
+            line.steps.single { it.label == "Share of costs after the border" }.amount
+        }
+        shares shouldBe listOf(Pence(1), Pence(1))
+    }
+
+    @Test
+    fun `a zero after the decimal point stays in the explanation`() {
+        val rate = tariff(entry(CODE_B, baseDuty(60_500), vat(200_000)))
+        val done = assess(invoice(line(1, 100)), mapOf(1 to approval(CODE_B)), rate, DAY)
+        val steps = done.shouldBeInstanceOf<Assessed.Done>().assessment.lines.single().steps
+        steps.single { it.label == "Duty" }.because shouldContain "6.05% of the customs value"
+    }
+
     @Test
     fun `the duty and the VAT name their rate, and that the rounding is a choice of this project`() {
         val odd = tariff(entry(CODE_B, baseDuty(65_001), vat(200_000)))
