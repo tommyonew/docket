@@ -18,6 +18,10 @@ curl --fail --silent --show-error --max-time 60 --output "$work/full.json" "$url
 hash=$(shasum -a 256 "$work/full.json" | cut -d ' ' -f 1)
 jq --raw-output --from-file tools/keep.jq --arg code "$code" --arg url "$url" --arg hash "$hash" \
   --arg day "$(date -u +%F)" "$work/full.json" > "$work/kept.json"
+if [[ ! -s "$work/kept.json" ]]; then
+  echo "the answer is empty" >&2
+  exit 1
+fi
 
 # The whole folder is built as a copy first. A file without content, new or old, stops the script before anything changes.
 mkdir -p tariff "$work/tariff"
@@ -40,7 +44,7 @@ A file keeps the import measures only, so the hash is the one of the full answer
 TEXT
   for file in "$work"/tariff/*.json; do
     jq --exit-status --raw-output \
-      '"| \(.code) | \(.description) | <\(.source.url)> | \(.source.fetchedOn) | `\(.source.sha256)` |"' "$file"
+      '"| \(.code) | \(.description | gsub("\\|"; "\\|")) | <\(.source.url)> | \(.source.fetchedOn) | `\(.source.sha256)` |"' "$file"
   done
 } > "$work/SOURCES.md"
 mv "$work/tariff/$code.json" "tariff/$code.json"

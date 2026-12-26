@@ -37,7 +37,7 @@ internal data class SavedMeasure(
 @Serializable
 internal data class SavedAdditionalCode(val code: String, val description: String)
 
-/** One part of a duty. Without [money] and [unit] the amount is a percentage. */
+/** One part of a duty, for example 6.0 percent or 92.00 pounds for each 100 kg. */
 @Serializable
 internal data class SavedComponent(
     val expression: String,
