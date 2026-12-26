@@ -70,10 +70,12 @@ class SourceRulesTest {
             val j = Random.nextDouble()
             val k = amounts.average().toLong()
             val l = Math.random()
+            val m = duty.jsonPrimitive.double
+            val n = duty.jsonPrimitive.floatOrNull
             val doubled = 1..2
             """,
         )
-        binaryFraction(file) shouldBe (2..10).toList()
+        binaryFraction(file) shouldBe (2..12).toList()
     }
 
     @Test
@@ -98,6 +100,7 @@ class SourceRulesTest {
             val p = TimeSource.Monotonic.markNow()
             val q = Instant.now(clock)
             val r = LocalDate.now(settings.clock)
+            val t = LocalDate.now(clock.withZone(ZoneOffset.UTC))
             val s = clock.instant()
             """,
         )
@@ -123,7 +126,8 @@ class SourceRulesTest {
             val l = "2a00:1450:4001::200e"
             val local = "127.0.0.1"
             val type = "org.example.net.Client"
-            val sql = "WHERE d.id = :id AND n.at < :now"
+            val sql = "WHERE d.id = :id AND n.at < :now AND l.no = 1"
+            val files = "tariff/SOURCES.md and tools/record-tariff.sh"
             val setting = "docket.office.url"
             val time = "12:30:45"
             val words = "e.g. a heading"
