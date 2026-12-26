@@ -2,20 +2,25 @@ package dev.docket.structure
 
 private const val MAX_LINES = 300
 
-private val javaTime =
-    "Instant|LocalDate|LocalDateTime|LocalTime|OffsetDateTime|OffsetTime|ZonedDateTime|Year|YearMonth|MonthDay"
+private val fractionNames = Regex("""\w*(Double|Float)(?![a-z])\w*|\baverage\s*\(|\bMath\s*\.\s*random\b""")
 
+/** Only `now(clock)` and calls on a clock that somebody passed in are fine. */
 private val systemClocks = Regex(
-    """\bClock\s*\.\s*(system\w*|tick\w*|System)\b""" +
-        """|\b($javaTime)\s*(\.|::)\s*now\b(?!\s*\(\s*\w*[cC]lock\s*\))""" +
-        """|\bSystem\s*(\.|::)\s*(currentTimeMillis|nanoTime)\b""" +
-        """|\bmeasure(Nano|Timed?)\w*|\bTimeSource\s*\.\s*Monotonic\b|\bDate\(\)""",
+    """\b(Clock|InstantSource)\s*\.\s*(system|tick|System)\w*""" +
+        """|(?<![cC]lock)(\.|::)\s*(now|\w+Now)\b(?!\s*\(\s*[\w.]*[cC]lock\s*\))""" +
+        """|\b(currentTimeMillis|nanoTime|measure(Nano|Time)\w*|TimeSource|Calendar|GregorianCalendar)\b""" +
+        """|\bDate\(\)""",
 )
 
-private val url = Regex("""\bhttps?://""", RegexOption.IGNORE_CASE)
+private val url = Regex("""\b[a-z][a-z0-9+.-]*://""", RegexOption.IGNORE_CASE)
 
+/** Two letters at the end can be a country. `id` and `at` are left out after one name, because SQL has `d.id`. */
 private val host = Regex(
-    """\bwww\.|\b([a-z0-9-]+\.)+(uk|com|org|net|io|eu|gov)\b(?!\.\w)|\b(?!127\.0\.0\.1\b)\d{1,3}(\.\d{1,3}){3}\b""",
+    """\bwww\.""" +
+        """|\b(([a-z0-9-]+\.)+(com|org|net|gov|edu|info|dev|app|cloud)""" +
+        """|([a-z0-9-]+\.){2,}[a-z]{2}|[a-z0-9-]+\.(?!(id|at)\b)[a-z]{2})(?!\.?[\w-])""" +
+        """|\b(?!127\.0\.0\.1\b)\d{1,3}(\.\d{1,3}){3}\b""" +
+        """|(?<![\w:])([0-9a-f]{1,4}:)+(:[0-9a-f]*|([0-9a-f]{1,4}:){6}[0-9a-f]{1,4})""",
     RegexOption.IGNORE_CASE,
 )
 
@@ -32,13 +37,18 @@ internal fun breaks(file: SourceFile): List<String> {
 }
 
 private fun mainBreaks(file: SourceFile): Map<String, List<Int>> = mapOf(
+    // The rules read Kotlin, so Java would pass them unread.
+    "is not Kotlin" to if (file.path.endsWith(".kt")) emptyList() else listOf(1),
     "forces a value with !!" to forcedValue(file),
     "uses GlobalScope" to globalScope(file),
     "uses runBlocking outside main" to blockingOutsideMain(file),
     "uses a binary fraction" to binaryFraction(file),
-    "reads a system clock" to if (file.path.endsWith("Configuration.kt")) emptyList() else systemClock(file),
+    "reads a system clock" to if (file.mayReadTheClock) emptyList() else systemClock(file),
     "has an internet address" to internetAddress(file),
 )
+
+private val SourceFile.mayReadTheClock: Boolean
+    get() = path.endsWith("Configuration.kt") && !path.startsWith("docket-domain/")
 
 internal fun forcedValue(file: SourceFile): List<Int> = file.linesOf(Regex("!!"), file.code)
 
@@ -53,7 +63,7 @@ internal fun blockingOutsideMain(file: SourceFile): List<Int> {
 }
 
 internal fun binaryFraction(file: SourceFile): List<Int> =
-    (file.linesOf(Regex("""\b(to)?(Double|Float)(Array)?\b"""), file.code) + file.fractionLines).distinct().sorted()
+    (file.linesOf(fractionNames, file.code) + file.fractionLines).distinct().sorted()
 
 internal fun systemClock(file: SourceFile): List<Int> = file.linesOf(systemClocks, file.code)
 
