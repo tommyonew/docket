@@ -49,7 +49,7 @@ internal fun control(vararg conditions: String, additionalCode: String? = null) 
     conditions = conditions.toList(),
 )
 
-/** Writes the file and reads it again. The area 1011 has the members NO and US. */
+/** Writes the file and reads it again. The area 1011 has the members NO and US, and 1500 has none. */
 internal fun Path.entryWith(
     vararg measures: String,
     code: String = CODE,
@@ -58,7 +58,7 @@ internal fun Path.entryWith(
 ): TariffEntry {
     resolve("$CODE.json").writeText(
         """{"source":{"url":"invented/$CODE","fetchedOn":"2026-12-24","sha256":"abc"},"code":"$code","type":"$type",
-        "declarable":$declarable,"description":"invented goods","areas":{"1011":["NO","US"],"1013":["NO"]},
+        "declarable":$declarable,"description":"invented goods","areas":{"1011":["NO","US"],"1013":["NO"],"1500":[]},
         "measures":${measures.toList()}}""",
     )
     return TariffReader(this).find(CommodityCode(CODE)).shouldNotBeNull()

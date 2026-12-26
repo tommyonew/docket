@@ -16,7 +16,7 @@ class AnswerTest {
     /** Goods worth 1,000 pounds from the US, on the day of the files, when nothing else is typed. */
     private fun answer(code: String, vararg typed: Pair<String, String>): Answer {
         val usual = mapOf("code" to code, "origin" to "US", "value" to "1000", "docs" to "", "on" to "2026-12-26")
-        return answer(usual + typed, tariff)
+        return answer((usual + typed).map { (name, value) -> "$name=$value" }, tariff)
     }
 
     private fun textOf(answer: Answer): String = answer.shouldBeInstanceOf<Answer.Explained>().text
@@ -100,6 +100,26 @@ class AnswerTest {
         nowhere shouldNotContain "Tariff:"
     }
 
+    /** The control of type 465 asks for a document, and the additional duty of 35% has no rule. */
+    @Test
+    fun `the origin that was typed decides which measures count`() {
+        val fromRussia = answer("7612100000", "origin" to "RU", "docs" to "Y926")
+        textOf(fromRussia) shouldContain "from RU"
+        reasonsIn(fromRussia).shouldContainExactly(
+            "- Restriction on entry into free circulation: name one of the documents 9011, 9022, 9064. " +
+                "Each is a legal statement.",
+            "- Additional duties (type 695) counts for these goods, and there is no rule for it.",
+        )
+    }
+
+    @Test
+    fun `a quota is listed on its last day and not on the next`() {
+        fun quotas(day: String) = textOf(answer("7612100000", "origin" to "TR", "docs" to "Y926", "on" to day))
+            .lines().count { it == "- Preferential tariff quota" }
+        quotas("2026-12-31") shouldBe 1
+        quotas("2027-01-01") shouldBe 0
+    }
+
     @Test
     fun `goods without documents or reliefs have no line about them`() {
         val text = textOf(answer("6113000000"))
@@ -110,7 +130,7 @@ class AnswerTest {
     @Test
     fun `pennies are read exactly, and half a penny is not understood`() {
         textOf(answer("6113001000", "value" to "1234.56")) shouldContain "Goods worth £1,234.56 from US"
-        listOf("0.005", "8,000", "", "-1", "0", "99999999999999999999").forEach { value ->
+        listOf("8000.005", "0.005", "8,000", "", "-1", "0", "99999999999999999999").forEach { value ->
             answer("6113001000", "value" to value).shouldBeInstanceOf<Answer.NotUnderstood>()
         }
     }
@@ -123,6 +143,16 @@ class AnswerTest {
         whyNot(answer("7612100000", "docs" to "Y053,y956")) shouldContain "y956"
         whyNot(answer("7612100000", "value" to "much")) shouldContain "much"
         whyNot(answer("7612100000", "on" to "today")) shouldContain "today"
-        whyNot(answer(emptyMap(), tariff)) shouldContain "10 digits"
+        whyNot(answer(emptyList(), tariff)) shouldContain "10 digits"
+    }
+
+    /** The shell and Gradle split 8 000 into two words, and 8 pounds would be a wrong answer. */
+    @Test
+    fun `a word that is not understood is never left out`() {
+        val words = listOf("code=6113001000", "origin=US", "value=8", "docs=", "on=2026-12-26")
+        answer(words, tariff).shouldBeInstanceOf<Answer.Explained>()
+        listOf("000", "Y956", "transport=500", "value=9").forEach { word ->
+            answer(words + word, tariff).shouldBeInstanceOf<Answer.NotUnderstood>().why shouldContain word
+        }
     }
 }

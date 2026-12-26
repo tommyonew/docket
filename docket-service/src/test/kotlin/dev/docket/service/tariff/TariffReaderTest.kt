@@ -127,6 +127,13 @@ class TariffReaderTest {
         refusal { folder.read(measure("103", area = "1011", excluded = listOf("9999"))) } shouldContain "9999"
     }
 
+    /** Without its countries the area covers nobody, and a control would be lost in silence. */
+    @Test
+    fun `an area without a country is refused`() {
+        refusal { folder.read(measure("724", series = "B", area = "1500")) } shouldContain "1500"
+        refusal { folder.read(measure("103", area = "1011", excluded = listOf("1500"))) } shouldContain "1500"
+    }
+
     @Test
     fun `type 305 is VAT, with or without an additional code`() {
         val standard = folder.read(measure("305", "P", components = listOf(percent("20.0"))))
@@ -153,14 +160,15 @@ class TariffReaderTest {
     fun `suspensions, preferences and quotas are reliefs, whatever they ask for`() {
         listOf("117", "119", "142", "143").forEach { typeId ->
             val conditions = listOf(condition("B", "27", "C990"), condition("B", "07"))
-            folder.read(measure(typeId, conditions = conditions, components = listOf(percent("0.0"))))
-                .shouldBeInstanceOf<Measure.Relief>().duty shouldBe Percent(Rate(0))
+            folder.read(measure(typeId, "C", "US", additionalCode = "2500", conditions = conditions))
+                .shouldBeInstanceOf<Measure.Relief>().duty shouldBe Percent(Rate(60_000))
         }
     }
 
     @Test
     fun `everything else is unknown`() {
         whyUnknown(measure("552")) shouldBe "no rule for type 552"
+        whyUnknown(measure("122")) shouldBe "no rule for type 122"
         whyUnknown(measure("277", series = "A", components = emptyList())) shouldBe "no rule for type 277"
     }
 

@@ -29,7 +29,7 @@ tasks.register<JavaExec>("explain") {
 }
 
 tasks.test {
-    // The golden tests read the saved tariff files, so a new recording runs them again.
+    // Some tests read the saved tariff files or run the script that saves them, so a change there runs them again.
     systemProperty("docket.root", rootDir.path)
-    inputs.dir(rootDir.resolve("tariff")).withPathSensitivity(PathSensitivity.RELATIVE)
+    inputs.files(fileTree(rootDir) { include("tariff/**", "tools/**") }).withPathSensitivity(PathSensitivity.RELATIVE)
 }

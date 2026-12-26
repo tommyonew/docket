@@ -23,8 +23,9 @@ internal sealed interface Answer {
 /** One line of goods, and the day for which the tariff is asked. */
 internal class Question(val invoice: Invoice, val approval: Approval, val on: LocalDate)
 
-/** Explains the duty on one line of goods. [typed] has the code, the origin, the value, the docs and the day (on). */
-internal fun answer(typed: Map<String, String>, tariff: Tariff): Answer {
+/** Explains the duty on one line of goods. Every word has the form name=value. */
+internal fun answer(words: List<String>, tariff: Tariff): Answer {
+    val typed = words.associate { it.substringBefore('=') to it.substringAfter('=') }
     val question = try {
         question(typed)
     } catch (wrong: IllegalArgumentException) {
