@@ -10,6 +10,12 @@ Docket is a small customs filing service in Kotlin and Spring Boot. It takes an 
 
 `make test` runs every check there is today. On a Mac it needs Java 17 from Homebrew (`brew install openjdk@17`), but no Docker.
 
+## How it is built
+
+Tommy directs a coding agent, Claude Code, and makes the decisions. Claude Code writes the code and the tests.
+
+The work goes in small slices, and a slice is done only when there is evidence for it: its tests were seen failing before the code existed, every quality gate is green, and a second agent has reviewed the change without the explanation of the first one. [PROGRESS.md](PROGRESS.md) has the decisions, and `docs/results/` has the saved runs.
+
 ## Tariff data
 
 Contains public sector information licensed under the [Open Government Licence v3.0](https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/).

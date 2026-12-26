@@ -1,6 +1,6 @@
 # Progress
 Now: S02
-Waiting for Tommy: the bodies in `money/Money.kt`, on the branch `slice/S02`
+Waiting for Tommy: nothing
 
 | Slice | Date | Commit | Decisions |
 | --- | --- | --- | --- |

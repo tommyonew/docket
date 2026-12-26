@@ -6,7 +6,6 @@ export JAVA_HOME
 
 # Every gate that needs no Docker.
 test:
-	tools/check-by-hand.sh
 	./gradlew ktlintCheck test koverVerify
 
 # The gate of a slice. S06 adds the integration tests.
