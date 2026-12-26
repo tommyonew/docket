@@ -1,0 +1,117 @@
+# S04: what the saved tariff files say
+
+Run on December 26, 2026 on the Mac mini (Apple M1, 8 GB). The files and their hashes are in [tariff/SOURCES.md](../../tariff/SOURCES.md).
+
+## Every measure that counts for goods from the US
+
+Read from the saved files with `jq`, without the Kotlin reader. 6113000000 is a heading and has no measures.
+
+| Code | Type | Measure | Duty | Accepted documents for each condition code |
+| --- | --- | --- | --- | --- |
+| 7612100000 | 103 | Third country duty | 6.00 % | – |
+| 7612100000 | 117 | Suspension - goods for certain categories of ships, boats and other vessels and for drilling or production platforms | 0.00 % | B: C990 |
+| 7612100000 | 119 | Airworthiness tariff suspension | 0.00 % | C: C119 |
+| 7612100000 | 724 | Import control of fluorinated greenhouse gases | – | B: 9066, Y053, Y054, Y926, Y986; C: 9066, Y926, Y956, Y986; H: 9066, Y123, Y124, Y926, Y976, Y986 |
+| 7612100000 | 305 | Value added tax | 20.00 % | – |
+| 6113009000 | 103 | Third country duty | 12.00 % | – |
+| 6113009000 | 117 | Suspension - goods for certain categories of ships, boats and other vessels and for drilling or production platforms | 0.00 % | B: C990 |
+| 6113009000 | 305 | Value added tax (VATZ) | 0.00 % | – |
+| 6113009000 | 305 | Value added tax | 20.00 % | – |
+| 6113001000 | 103 | Third country duty | 8.00 % | – |
+| 6113001000 | 117 | Suspension - goods for certain categories of ships, boats and other vessels and for drilling or production platforms | 0.00 % | B: C990 |
+| 6113001000 | 305 | Value added tax (VATZ) | 0.00 % | – |
+| 6113001000 | 305 | Value added tax | 20.00 % | – |
+| 0207541000 | 410 | Veterinary control | – | B: C084, N853, Y930 |
+| 0207541000 | 103 | Third country duty | 92.00 GBP / 100 kg | – |
+| 0207541000 | 750 | Import control of organic products | – | B: C644, Y929 |
+| 0207541000 | 305 | Value added tax (VATZ) | 0.00 % | – |
+| 8518290010 | 103 | Third country duty | 0.00 % | – |
+| 8518290010 | 109 | Supplementary unit | p/st | – |
+| 8518290010 | 119 | Airworthiness tariff suspension | 0.00 % | C: C119 |
+| 8518290010 | 305 | Value added tax (VATZ) | 0.00 % | – |
+| 8518290010 | 305 | Value added tax | 20.00 % | – |
+
+- The aluminium tubes need three documents, one for each condition code of the control. One document can serve several codes.
+- The tariff itself lists the combinations of documents that open this control: `9066`, `Y926` or `Y986` alone, or `Y053` or `Y054` with `Y956` and one of `Y123`, `Y124` and `Y976`. “One document for each condition code” allows the same ones.
+- Poultry has no standard VAT rate, only the zero rate with the code `VATZ`.
+- The loudspeakers have had a measure of type 109 since April 16, 2026. It asks for the number of pieces. Docket has no rule for it, so a person decides.
+
+## `make explain` without a network
+
+Each call ran twice with the same output: with `./gradlew --offline`, and as a plain Java program in a sandbox of macOS that refuses every network call.
+
+```text
+$ make explain CODE=7612100000 ORIGIN=US VALUE=8000 DOCS=Y053,Y956,Y976 ON=2026-12-26
+7612100000: Collapsible tubular containers
+Goods worth £8,000.00 from US, on 2026-12-26
+Documents named: Y053, Y956, Y976
+
+Value                                £8,000.00  from the invoice
+Share of transport                       £0.00  transport to the border, split over the lines by their value
+Customs value                        £8,000.00  value + share of transport
+Duty                                   £480.00  6% of the customs value, rounded to a whole penny with half a penny up, which is a choice of this project
+Share of costs after the border          £0.00  costs after the border, split in the same way
+VAT value                            £8,480.00  customs value + duty + share of costs after the border
+VAT                                  £1,696.00  20% of the VAT value, rounded to a whole penny with half a penny up, which is a choice of this project
+Duty and VAT together                £2,176.00
+
+Not claimed, because only a person can say that it applies:
+- Suspension - goods for certain categories of ships, boats and other vessels and for drilling or production platforms
+- Airworthiness tariff suspension
+
+Tariff: https://www.trade-tariff.service.gov.uk/api/v2/commodities/7612100000, fetched on 2026-12-26
+Contains public sector information licensed under the Open Government Licence v3.0.
+```
+
+```text
+$ make explain CODE=7612100000 ORIGIN=US VALUE=8000 DOCS=Y053 ON=2026-12-26
+7612100000: Collapsible tubular containers
+Goods worth £8,000.00 from US, on 2026-12-26
+Documents named: Y053
+
+A person must decide first:
+- Import control of fluorinated greenhouse gases: name one of the documents 9066, Y926, Y956, Y986. Each is a legal statement.
+- Import control of fluorinated greenhouse gases: name one of the documents 9066, Y123, Y124, Y926, Y976, Y986. Each is a legal statement.
+
+Tariff: https://www.trade-tariff.service.gov.uk/api/v2/commodities/7612100000, fetched on 2026-12-26
+Contains public sector information licensed under the Open Government Licence v3.0.
+```
+
+```text
+$ make explain CODE=0207541000 ORIGIN=US VALUE=1000 ON=2026-12-26
+0207541000: Boneless
+Goods worth £1,000.00 from US, on 2026-12-26
+
+A person must decide first:
+- 0 standard VAT rates count for this origin and day, but it must be exactly one.
+- Veterinary control: name one of the documents C084, N853, Y930. Each is a legal statement.
+- The duty is 92.00 GBP / 100 kg. Only a percentage can be calculated.
+- Import control of organic products: name one of the documents C644, Y929. Each is a legal statement.
+
+Tariff: https://www.trade-tariff.service.gov.uk/api/v2/commodities/0207541000, fetched on 2026-12-26
+Contains public sector information licensed under the Open Government Licence v3.0.
+```
+
+```text
+$ make explain CODE=8518290010 ORIGIN=US VALUE=1000 ON=2026-12-26
+8518290010: For use in civil aircraft
+Goods worth £1,000.00 from US, on 2026-12-26
+
+A person must decide first:
+- Supplementary unit (type 109) counts for these goods, and there is no rule for it.
+
+Tariff: https://www.trade-tariff.service.gov.uk/api/v2/commodities/8518290010, fetched on 2026-12-26
+Contains public sector information licensed under the Open Government Licence v3.0.
+```
+
+```text
+$ make explain CODE=6113000000 ORIGIN=US VALUE=1000 ON=2026-12-26
+6113000000: Garments, made up of knitted or crocheted fabrics of heading 5903, 5906 or 5907
+Goods worth £1,000.00 from US, on 2026-12-26
+
+A person must decide first:
+- This is a heading, which is a group of codes. A declaration needs one of its codes.
+
+Tariff: https://www.trade-tariff.service.gov.uk/api/v2/commodities/6113000000, fetched on 2026-12-26
+Contains public sector information licensed under the Open Government Licence v3.0.
+```
