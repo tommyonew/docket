@@ -12,6 +12,7 @@ import dev.docket.domain.tariff.MeasureInfo
 import dev.docket.domain.tariff.Origin
 import dev.docket.domain.tariff.Tariff
 import dev.docket.domain.tariff.TariffEntry
+import java.math.BigDecimal
 import java.time.LocalDate
 
 /** Rules D1 to D12 of the spec: an assessment, or everything that a person must decide first. */
@@ -28,7 +29,7 @@ public fun assess(invoice: Invoice, approvals: Map<Int, Approval>, tariff: Tarif
     val values = invoice.lines.map { it.value }
     val transport = invoice.transportToBorder.splitBy(values)
     val costs = invoice.costsAfterBorder.splitBy(values)
-    val lines = clear.mapIndexed { index, line -> line.assess(transport[index], costs[index]) }
+    val lines = clear.mapIndexed { index, line -> line.withShares(transport[index], costs[index]) }
     return Assessed.Done(Assessment(on, lines))
 }
 
@@ -90,7 +91,7 @@ private fun Measure.notClaimed(): String? = when (this) {
 
 private const val ROUNDED = "rounded to a whole penny with half a penny up, which is a choice of this project"
 
-private fun Finding.Clear.assess(transport: Pence, costs: Pence): LineAssessment {
+private fun Finding.Clear.withShares(transport: Pence, costs: Pence): LineAssessment {
     val customsValue = line.value + transport
     val dutyAmount = customsValue * duty
     val vatValue = customsValue + dutyAmount + costs
@@ -118,7 +119,4 @@ private fun Finding.Clear.assess(transport: Pence, costs: Pence): LineAssessment
 }
 
 /** 65_000 parts of a million are 6.5%. */
-private fun Rate.inPercent(): String {
-    val decimals = (perMillion % 10_000).toString().padStart(4, '0').trimEnd('0')
-    return "${perMillion / 10_000}" + (if (decimals.isEmpty()) "" else ".$decimals") + "%"
-}
+private fun Rate.inPercent(): String = BigDecimal.valueOf(perMillion, 4).stripTrailingZeros().toPlainString() + "%"

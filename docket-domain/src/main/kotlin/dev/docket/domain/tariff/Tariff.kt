@@ -3,15 +3,15 @@ package dev.docket.domain.tariff
 import dev.docket.domain.money.Rate
 import java.time.LocalDate
 
-private val tenDigits = Regex("[0-9]{10}")
-private val twoCapitals = Regex("[A-Z]{2}")
-private val fourCapitalsOrDigits = Regex("[A-Z0-9]{4}")
+private val COMMODITY_CODE = Regex("[0-9]{10}")
+private val COUNTRY = Regex("[A-Z]{2}")
+private val DOCUMENT_CODE = Regex("[A-Z0-9]{4}")
 
 /** Exactly 10 digits. */
 @JvmInline
 public value class CommodityCode(public val digits: String) {
     init {
-        require(tenDigits.matches(digits)) { "a commodity code has 10 digits, not '$digits'" }
+        require(COMMODITY_CODE.matches(digits)) { "a commodity code has 10 digits, not '$digits'" }
     }
 }
 
@@ -19,7 +19,7 @@ public value class CommodityCode(public val digits: String) {
 @JvmInline
 public value class Origin(public val country: String) {
     init {
-        require(twoCapitals.matches(country)) { "an origin has two capital letters, not '$country'" }
+        require(COUNTRY.matches(country)) { "an origin has two capital letters, not '$country'" }
     }
 }
 
@@ -27,7 +27,7 @@ public value class Origin(public val country: String) {
 @JvmInline
 public value class DocumentCode(public val text: String) {
     init {
-        require(fourCapitalsOrDigits.matches(text)) { "a document code has 4 capital letters or digits, not '$text'" }
+        require(DOCUMENT_CODE.matches(text)) { "a document code has 4 capital letters or digits, not '$text'" }
     }
 }
 
