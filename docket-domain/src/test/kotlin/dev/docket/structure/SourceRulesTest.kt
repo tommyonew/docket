@@ -2,8 +2,11 @@ package dev.docket.structure
 
 import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.collections.shouldContain
+import io.kotest.matchers.collections.shouldContainExactlyInAnyOrder
 import io.kotest.matchers.shouldBe
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.io.TempDir
+import java.io.File
 
 /** Every rule meets a planted file that breaks it, next to lines that only look like a break. */
 class SourceRulesTest {
@@ -165,8 +168,9 @@ class SourceRulesTest {
             """,
         )
         val long = SourceFile("fake-office/src/main/kotlin/Long.kt", "val a = 1\n".repeat(301))
+        val longTest = SourceFile("fake-office/src/test/kotlin/LongTest.kt", "val a = 1\n".repeat(301))
         val java = SourceFile("fake-office/src/main/java/Planted.java", "class Planted {}\n")
-        listOf(kotlin, long, java).flatMap(::breaks) shouldBe listOf(
+        listOf(kotlin, long, longTest, java).flatMap(::breaks) shouldBe listOf(
             "docket-service/src/main/kotlin/Planted.kt:1 forces a value with !!",
             "docket-service/src/main/kotlin/Planted.kt:2 uses GlobalScope",
             "docket-service/src/main/kotlin/Planted.kt:3 uses runBlocking outside main",
@@ -174,8 +178,16 @@ class SourceRulesTest {
             "docket-service/src/main/kotlin/Planted.kt:5 reads a system clock",
             "docket-service/src/main/kotlin/Planted.kt:6 has an internet address",
             "fake-office/src/main/kotlin/Long.kt:301 has more than 300 lines",
+            "fake-office/src/test/kotlin/LongTest.kt:301 has more than 300 lines",
             "fake-office/src/main/java/Planted.java:1 is not Kotlin",
         )
+    }
+
+    @Test
+    fun `Kotlin and Java of main code and tests are read`(@TempDir root: File) {
+        val sources = listOf("a/src/main/kotlin/A.kt", "a/src/main/java/B.java", "b/src/test/kotlin/C.kt")
+        (sources + "b/build/generated/D.kt").forEach { root.resolve(it).apply { parentFile.mkdirs() }.writeText("") }
+        projectFiles(root).map { it.path } shouldContainExactlyInAnyOrder sources
     }
 
     @Test

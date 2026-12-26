@@ -80,7 +80,7 @@ class CheckByHandTest {
             "class Half(val a: Long = 2)",
             "class Half : Rounding(2)",
             "class Half { init { println() } }",
-            "val half: Long by lazy { 2 }",
+            "val half: Long by source",
         ],
     )
     fun `Claude may not hide code between the signatures`(code: String) {
@@ -95,6 +95,37 @@ class CheckByHandTest {
         commit("signatures", SIGNATURE)
         write(MONEY, WRITTEN)
         commit("money", SIGNATURE)
+        refusal() shouldContain MONEY
+    }
+
+    @Test
+    fun `Claude may not empty a file that Tommy has written`() {
+        write(MONEY, WRITTEN)
+        commit("money")
+        write(MONEY, EMPTY)
+        commit("signatures", SIGNATURE)
+        refusal() shouldContain MONEY
+    }
+
+    @ParameterizedTest
+    @ValueSource(
+        strings = [
+            "Co-Authored-By: Claude <claude@example.com>",
+            "Co-Authored-By: Opus <noreply@anthropic.com>",
+            "Claude-Session: https://claude.ai/code/session",
+        ],
+    )
+    fun `each line of the signature counts`(signature: String) {
+        write(MONEY, WRITTEN)
+        commit("money", signature)
+        refusal() shouldContain MONEY
+    }
+
+    @Test
+    fun `a commit by Claude as author counts`() {
+        write(MONEY, WRITTEN)
+        commit("money")
+        git("commit", "--quiet", "--amend", "--no-edit", "--author=Claude <claude@example.com>")
         refusal() shouldContain MONEY
     }
 
@@ -127,6 +158,18 @@ class CheckByHandTest {
         write(MONEY, WRITTEN)
         commit("money")
         git("switch", "--quiet", "main")
+        git("merge", "--quiet", "--strategy=ours", "--message", "merge\n\n$SIGNATURE", "slice/S02")
+        refusal() shouldContain MONEY
+    }
+
+    @Test
+    fun `a merge that Claude signs may not choose between two versions of Tommy`() {
+        git("switch", "--quiet", "--create", "slice/S02")
+        write(MONEY, WRITTEN)
+        commit("money")
+        git("switch", "--quiet", "main")
+        write(MONEY, "$WRITTEN// another way\n")
+        commit("money in another way")
         git("merge", "--quiet", "--strategy=ours", "--message", "merge\n\n$SIGNATURE", "slice/S02")
         refusal() shouldContain MONEY
     }
