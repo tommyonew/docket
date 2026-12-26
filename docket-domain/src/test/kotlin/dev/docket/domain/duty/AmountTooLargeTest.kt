@@ -3,6 +3,8 @@ package dev.docket.domain.duty
 import dev.docket.domain.duty.Reason.AmountTooLarge
 import dev.docket.domain.duty.Reason.CodeNotFound
 import dev.docket.domain.duty.Reason.DocumentMissing
+import dev.docket.domain.duty.Reason.NoSingleBaseDuty
+import dev.docket.domain.duty.Reason.NoSingleVat
 import dev.docket.domain.money.Pence
 import dev.docket.domain.tariff.Measure
 import io.kotest.matchers.shouldBe
@@ -51,8 +53,8 @@ class AmountTooLargeTest {
     }
 
     @Test
-    fun `a duty that is too large by itself is a VAT value that is too large`() {
-        reasonsOf(assess(invoice(line(1, 900_000_000)), 2_000_000, 0)) shouldBe listOf(vatValue)
+    fun `a duty that is too large by itself takes the VAT value and the total with it`() {
+        reasonsOf(assess(invoice(line(1, 900_000_000)), 2_000_000, 0)) shouldBe listOf(vatValue, total)
     }
 
     @Test
@@ -70,7 +72,7 @@ class AmountTooLargeTest {
 
     @Test
     fun `a rate beyond every number goes to a person too`() {
-        reasonsOf(assess(invoice(line(1, 100)), Long.MAX_VALUE, 0)) shouldBe listOf(vatValue)
+        reasonsOf(assess(invoice(line(1, 100)), Long.MAX_VALUE, 0)) shouldBe listOf(vatValue, total)
         reasonsOf(assess(invoice(line(1, 100), line(2, 100)), 0, Long.MAX_VALUE)) shouldBe listOf(total)
     }
 
@@ -92,6 +94,57 @@ class AmountTooLargeTest {
     }
 
     @Test
+    fun `D9 a VAT value needs no VAT rate to be too large`() {
+        val invoice = invoice(line(1, 950_000_000))
+        val noVat = tariff(entry(CODE_B, baseDuty(120_000)))
+        val withoutVat = assess(invoice, mapOf(1 to approval(CODE_B)), noVat, DAY)
+        reasonsOf(withoutVat) shouldBe listOf(NoSingleVat(1, 0), vatValue)
+        reasonsOf(assess(invoice, 120_000, 200_000, vat(50_000))) shouldBe listOf(NoSingleVat(1, 2), vatValue)
+    }
+
+    @Test
+    fun `D9 the total counts the duty of a line that has no VAT rate or a VAT value that is too large`() {
+        val lines = arrayOf(line(1, 400_000_000), line(2, 400_000_000), line(3, 200_000_000))
+        val approvals = lines.associate { it.number to approval(CODE_B) }
+        val noVat = tariff(entry(CODE_B, baseDuty(1_000_000)))
+        reasonsOf(assess(invoice(*lines, transport = 1), approvals, noVat, DAY)) shouldBe
+            listOf(NoSingleVat(1, 0), NoSingleVat(2, 0), NoSingleVat(3, 0), total)
+        reasonsOf(assess(invoice(line(1, 600_000_000), line(2, 400_000_000)), 900_000, 200_000)) shouldBe
+            listOf(vatValue, total)
+    }
+
+    @Test
+    fun `D9 the total counts a line that also misses a document`() {
+        val lines = arrayOf(line(1, 400_000_000), line(2, 400_000_000))
+        val missing = DocumentMissing(1, "measure 724", setOf(Y053))
+        reasonsOf(assess(invoice(*lines), 1_000_000, 200_000, control(setOf(Y053)))) shouldBe
+            listOf(missing, missing.copy(line = 2), total)
+    }
+
+    @Test
+    fun `D9 every line that is too large is named`() {
+        val invoice = invoice(line(1, 500_000_000), line(2, 500_000_000), transport = LIMIT)
+        reasonsOf(assess(invoice, 100_000, 0)) shouldBe listOf(vatValue, vatValue.copy(line = 2))
+    }
+
+    /** Each pair of rates holds one that would pass a limit, in both orders. */
+    @Test
+    fun `no amount is based on one of two rates`() {
+        val duties = listOf(baseDuty(120_000), baseDuty(0))
+        listOf(duties, duties.reversed()).forEach { (first, second) ->
+            val tariff = tariff(entry(CODE_B, first, second, vat(200_000)))
+            reasonsOf(assess(invoice(line(1, 950_000_000)), mapOf(1 to approval(CODE_B)), tariff, DAY)) shouldBe
+                listOf(NoSingleBaseDuty(1, 2))
+        }
+        val vats = listOf(vat(1_200_000), vat(200_000))
+        listOf(vats, vats.reversed()).forEach { (first, second) ->
+            val tariff = tariff(entry(CODE_B, baseDuty(0), first, second))
+            reasonsOf(assess(invoice(line(1, LIMIT)), mapOf(1 to approval(CODE_B)), tariff, DAY)) shouldBe
+                listOf(NoSingleVat(1, 2))
+        }
+    }
+
+    @Test
     fun `D9 the same reason is named once`() {
         val twice = arrayOf(control(setOf(Y053)), control(setOf(Y053)))
         reasonsOf(assess(invoice(line(1, 100)), 0, 0, *twice)) shouldBe
@@ -108,7 +161,7 @@ class AmountTooLargeTest {
     }
 
     @Test
-    fun `every invoice that the types allow gets an answer`() = runBlocking<Unit> {
+    fun `random costs lead to an answer and never to an exception`() = runBlocking<Unit> {
         val values = Arb.list(Arb.long(1L..100_000_000L), 1..10)
         val costs = Arb.long(0L..LIMIT)
         val rates = Arb.long(0L..3_000_000L)
