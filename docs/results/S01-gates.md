@@ -15,7 +15,7 @@ Run on December 26, 2026 on the Mac mini (Apple M1, 8 GB), in a clone of commit 
 | `check-by-hand.sh` | A signed commit that writes `Money.kt` | `8fe1890, signed by Claude, changes docket-domain/src/main/kotlin/dev/docket/domain/money/Money.kt` |
 | `make verify` | Containers of another test run were open | `Another test run has containers open. Start make verify again when it is done.` |
 
-The integration tests need a database, so S06 adds that gate.
+The integration tests need a database, so S06 adds that gate. S02 removed `check-by-hand.sh`, because Claude now writes every file.
 
 ```text
 fake-office/src/main/java/Planted.java:1 is not Kotlin
