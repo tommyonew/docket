@@ -14,7 +14,7 @@ Docket is a small customs filing service in Kotlin and Spring Boot. It takes an 
 
 Tommy directs a coding agent, Claude Code, and makes the decisions. Claude Code writes the code and the tests.
 
-The work goes in small slices, and a slice is done only when there is evidence for it: its tests were seen failing before the code existed, every quality gate is green, and a second agent has reviewed the change without the explanation of the first one. [PROGRESS.md](PROGRESS.md) has the decisions, and `docs/results/` has the saved runs.
+The work goes in small slices, and a slice is done only when there is evidence for it: its tests were seen failing, before the code existed or with a planted fault, every quality gate is green, and a second agent has reviewed the change without the explanation of the first one. [PROGRESS.md](PROGRESS.md) has the decisions, and `docs/results/` has the saved runs.
 
 ## Tariff data
 
