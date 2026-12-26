@@ -1,0 +1,74 @@
+package dev.docket.domain.duty
+
+import dev.docket.domain.money.Pence
+import io.kotest.matchers.shouldBe
+import io.kotest.matchers.string.shouldContain
+import io.kotest.matchers.types.shouldBeInstanceOf
+import org.junit.jupiter.api.Test
+
+/** The table of SPEC.md 3.4, typed in number by number. */
+class WorkedExampleTest {
+    private val invoice = invoice(line(1, 800_000), line(2, 200_000), transport = 50_000, costs = 12_000)
+    private val approvals = mapOf(1 to approval(CODE_A, setOf(Y053)), 2 to approval(CODE_B))
+
+    private fun assessment(): Assessment =
+        assess(invoice, approvals, tariff(exampleA, exampleB), DAY).shouldBeInstanceOf<Assessed.Done>().assessment
+
+    @Test
+    fun `line 1 comes out step by step`() {
+        assessment().lines[0].steps.map { it.label to it.amount.value } shouldBe listOf(
+            "Value" to 800_000L,
+            "Share of transport" to 40_000L,
+            "Customs value" to 840_000L,
+            "Duty" to 50_400L,
+            "Share of costs after the border" to 9_600L,
+            "VAT value" to 900_000L,
+            "VAT" to 180_000L,
+        )
+    }
+
+    @Test
+    fun `line 2 comes out step by step`() {
+        assessment().lines[1].steps.map { it.label to it.amount.value } shouldBe listOf(
+            "Value" to 200_000L,
+            "Share of transport" to 10_000L,
+            "Customs value" to 210_000L,
+            "Duty" to 25_200L,
+            "Share of costs after the border" to 2_400L,
+            "VAT value" to 237_600L,
+            "VAT" to 47_520L,
+        )
+    }
+
+    @Test
+    fun `a line carries its amounts, its code and its source`() {
+        val line = assessment().lines[1]
+        line.line shouldBe 2
+        line.code shouldBe CODE_B
+        line.customsValue shouldBe Pence(210_000)
+        line.duty shouldBe Pence(25_200)
+        line.vatValue shouldBe Pence(237_600)
+        line.vat shouldBe Pence(47_520)
+        line.source shouldBe SOURCE
+    }
+
+    @Test
+    fun `duty, VAT and total add up over the lines`() {
+        val assessment = assessment()
+        assessment.on shouldBe DAY
+        assessment.duty shouldBe Pence(75_600)
+        assessment.vat shouldBe Pence(227_520)
+        assessment.total shouldBe Pence(303_120)
+    }
+
+    @Test
+    fun `the duty and the VAT name their rate, and that the rounding is a choice of this project`() {
+        val odd = tariff(entry(CODE_B, baseDuty(65_001), vat(200_000)))
+        val done = assess(invoice(line(1, 100)), mapOf(1 to approval(CODE_B)), odd, DAY)
+        val reasons = done.shouldBeInstanceOf<Assessed.Done>().assessment.lines.single().steps
+            .associate { it.label to it.because }
+        reasons.getValue("Duty") shouldContain "6.5001% of the customs value"
+        reasons.getValue("VAT") shouldContain "20% of the VAT value"
+        listOf("Duty", "VAT").forEach { reasons.getValue(it) shouldContain "a choice of this project" }
+    }
+}

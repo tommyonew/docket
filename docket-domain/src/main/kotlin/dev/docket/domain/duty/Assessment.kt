@@ -1,0 +1,57 @@
+package dev.docket.domain.duty
+
+import dev.docket.domain.money.Pence
+import dev.docket.domain.tariff.CommodityCode
+import dev.docket.domain.tariff.DocumentCode
+import dev.docket.domain.tariff.TariffSource
+import java.time.LocalDate
+
+/** One amount on the way to the duty and the VAT, and where it comes from. */
+public data class Step(val label: String, val amount: Pence, val because: String)
+
+public data class LineAssessment(
+    val line: Int,
+    val code: CommodityCode,
+    val customsValue: Pence,
+    val duty: Pence,
+    val vatValue: Pence,
+    val vat: Pence,
+    val steps: List<Step>,
+    val reliefsNotClaimed: List<String>,
+    val source: TariffSource,
+)
+
+public data class Assessment(val on: LocalDate, val lines: List<LineAssessment>) {
+    public val duty: Pence get() = TODO()
+    public val vat: Pence get() = TODO()
+    public val total: Pence get() = TODO()
+}
+
+/** Why a person must decide. */
+public sealed interface Reason {
+    public val line: Int
+
+    public data class CodeNotFound(override val line: Int) : Reason
+
+    public data class NotDeclarable(override val line: Int) : Reason
+
+    public data class NoSingleBaseDuty(override val line: Int, val found: Int) : Reason
+
+    public data class NoSingleVat(override val line: Int, val found: Int) : Reason
+
+    public data class DutyNotInPercent(override val line: Int, val text: String) : Reason
+
+    /** [measure] describes the control, and [oneOf] names every code that it accepts. */
+    public data class DocumentMissing(override val line: Int, val measure: String, val oneOf: Set<DocumentCode>) :
+        Reason
+
+    public data class UnknownMeasure(override val line: Int, val typeId: String, val description: String) : Reason
+}
+
+public sealed interface Assessed {
+    public data class CodesMissing(val lines: List<Int>) : Assessed
+
+    public data class Done(val assessment: Assessment) : Assessed
+
+    public data class Unclear(val reasons: List<Reason>) : Assessed
+}
