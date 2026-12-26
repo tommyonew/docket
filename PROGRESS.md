@@ -1,6 +1,7 @@
 # Progress
-Now: S04
-Waiting for Tommy: what `make explain` answers for another day than the one on which its tariff file was fetched. The file has only the measures of that day, so before it and after it the amount can be wrong. Today it answers, and shows the day of the file. This does not block S04.
+Now: S04, blocked
+Waiting for Tommy: a fourth review of S04, which is built on `slice/S04` and not merged. Three reviews failed. The third found no wrong amount from a tariff file, but `make` changed or dropped words that were typed, and some tests were missing. All of that is fixed, but no reviewer has seen it.
+Also waiting: what `make explain` answers for another day than the one on which its tariff file was fetched. The file has only the measures of that day, so before it and after it the amount can be wrong. Today it answers, and shows the day of the file.
 
 | Slice | Date | Commit | Decisions |
 | --- | --- | --- | --- |
