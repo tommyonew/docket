@@ -13,6 +13,7 @@ import dev.docket.domain.tariff.Area
 import dev.docket.domain.tariff.DocumentCode
 import dev.docket.domain.tariff.DutyAmount
 import dev.docket.domain.tariff.Measure
+import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.types.shouldBeInstanceOf
 import org.junit.jupiter.api.Test
@@ -180,6 +181,11 @@ class AssessTest {
     fun `D8 an unknown measure that does not count is no reason`() {
         val ended = Measure.Unknown(info("552", until = DAY.minusDays(1)), "no rule for type 552")
         lineOf(assessOneLine(baseDuty(120_000), vat(200_000), ended)).duty shouldBe Pence(1_200)
+    }
+
+    @Test
+    fun `D9 nothing goes to a person without a reason`() {
+        shouldThrow<IllegalArgumentException> { Assessed.Unclear(emptyList()) }
     }
 
     @Test

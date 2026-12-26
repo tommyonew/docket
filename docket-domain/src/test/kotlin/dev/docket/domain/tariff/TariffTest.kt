@@ -39,6 +39,11 @@ class TariffTest {
     }
 
     @Test
+    fun `refuses a condition group that accepts no document`() {
+        shouldThrow<IllegalArgumentException> { ConditionGroup("B", emptySet()) }
+    }
+
+    @Test
     fun `refuses a control without a condition`() {
         shouldThrow<IllegalArgumentException> { Measure.Control(info("724"), emptyList()) }
     }
