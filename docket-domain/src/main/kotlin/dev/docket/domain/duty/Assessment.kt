@@ -1,6 +1,7 @@
 package dev.docket.domain.duty
 
 import dev.docket.domain.money.Pence
+import dev.docket.domain.money.plus
 import dev.docket.domain.tariff.CommodityCode
 import dev.docket.domain.tariff.DocumentCode
 import dev.docket.domain.tariff.TariffSource
@@ -22,9 +23,9 @@ public data class LineAssessment(
 )
 
 public data class Assessment(val on: LocalDate, val lines: List<LineAssessment>) {
-    public val duty: Pence get() = TODO()
-    public val vat: Pence get() = TODO()
-    public val total: Pence get() = TODO()
+    public val duty: Pence = lines.fold(Pence(0)) { sum, line -> sum + line.duty }
+    public val vat: Pence = lines.fold(Pence(0)) { sum, line -> sum + line.vat }
+    public val total: Pence = duty + vat
 }
 
 /** Why a person must decide. */
