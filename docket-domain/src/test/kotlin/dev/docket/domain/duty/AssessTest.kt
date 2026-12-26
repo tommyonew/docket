@@ -171,6 +171,16 @@ class AssessTest {
     }
 
     @Test
+    fun `D7 a relief is listed on its own line only`() {
+        val relief = Measure.Relief(info("117", "Suspension for ships"), DutyAmount.Percent(Rate(0)))
+        val withRelief = entry(CODE_A, baseDuty(60_000), vat(200_000), relief)
+        val approvals = mapOf(1 to approval(CODE_B), 2 to approval(CODE_A))
+        val assessed = assess(invoice(line(1, 100), line(2, 100)), approvals, tariff(withRelief, exampleB), DAY)
+        assessed.shouldBeInstanceOf<Assessed.Done>().assessment.lines.map { it.reliefsNotClaimed } shouldBe
+            listOf(emptyList(), listOf("Suspension for ships"))
+    }
+
+    @Test
     fun `D8 an unknown measure that counts goes to a person`() {
         val dumping = Measure.Unknown(info("552", "Definitive anti-dumping duty"), "no rule for type 552")
         reasonsOf(assessOneLine(baseDuty(120_000), vat(200_000), dumping)) shouldBe

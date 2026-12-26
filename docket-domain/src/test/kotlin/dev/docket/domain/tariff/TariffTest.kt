@@ -26,6 +26,17 @@ class TariffTest {
         shouldThrow<IllegalArgumentException> { DocumentCode(text) }
     }
 
+    @ParameterizedTest
+    @ValueSource(strings = ["Y053", "999L", "9001", "ABCD"])
+    fun `a document code may mix letters and digits in any place`(text: String) {
+        DocumentCode(text).text shouldBe text
+    }
+
+    @Test
+    fun `a commodity code may start with a zero`() {
+        CommodityCode("0207541000").digits shouldBe "0207541000"
+    }
+
     @Test
     fun `an area covers its members only`() {
         val area = Area("2005", setOf(Origin("NO"), Origin("CH")), emptySet())

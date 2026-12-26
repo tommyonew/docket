@@ -23,7 +23,10 @@ internal val CODE_A = CommodityCode("1111111111")
 internal val CODE_B = CommodityCode("2222222222")
 internal val Y053 = DocumentCode("Y053")
 internal val WORLD = Area("1011", setOf(US, NORWAY), emptySet())
-internal val SOURCE = TariffSource("invented", DAY, "0".repeat(64))
+
+/** Every code has a source of its own, saved some days before the assessment. */
+internal fun sourceOf(code: CommodityCode) =
+    TariffSource("invented/${code.digits}", DAY.minusDays(3), code.digits.repeat(6) + "0000")
 
 internal fun info(
     typeId: String,
@@ -43,7 +46,7 @@ internal fun control(vararg accepted: Set<DocumentCode>, info: MeasureInfo = inf
     Measure.Control(info, accepted.mapIndexed { index, codes -> ConditionGroup("$index", codes) })
 
 internal fun entry(code: CommodityCode, vararg measures: Measure, declarable: Boolean = true) =
-    TariffEntry(code, "invented goods", declarable, measures.toList(), SOURCE)
+    TariffEntry(code, "invented goods", declarable, measures.toList(), sourceOf(code))
 
 internal fun tariff(vararg entries: TariffEntry) = Tariff { code -> entries.find { it.code == code } }
 

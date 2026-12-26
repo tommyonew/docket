@@ -49,7 +49,20 @@ class WorkedExampleTest {
         line.duty shouldBe Pence(25_200)
         line.vatValue shouldBe Pence(237_600)
         line.vat shouldBe Pence(47_520)
-        line.source shouldBe SOURCE
+        assessment().lines.map { it.source } shouldBe listOf(sourceOf(CODE_A), sourceOf(CODE_B))
+    }
+
+    @Test
+    fun `every step says where it comes from`() {
+        assessment().lines[0].steps.map { it.because.substringBefore(", rounded") } shouldBe listOf(
+            "from the invoice",
+            "transport to the border, split over the lines by their value",
+            "value + share of transport",
+            "6% of the customs value",
+            "costs after the border, split in the same way",
+            "customs value + duty + share of costs after the border",
+            "20% of the VAT value",
+        )
     }
 
     @Test
