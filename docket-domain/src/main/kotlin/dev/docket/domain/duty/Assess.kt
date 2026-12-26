@@ -25,26 +25,28 @@ public fun assess(invoice: Invoice, approvals: Map<Int, Approval>, tariff: Tarif
     if (withoutCode.isNotEmpty()) return Assessed.CodesMissing(withoutCode)
 
     val values = invoice.lines.map { it.value }
-    val transport = invoice.transportToBorder.splitBy(values)
-    val costs = invoice.costsAfterBorder.splitBy(values)
-    val results = invoice.lines.mapIndexed { index, line ->
-        val finding = lookUp(line, approvals.getValue(line.number), tariff, on)
-        calculate(line, finding, transport[index], costs[index])
+    val shares = invoice.transportToBorder.splitBy(values).zip(invoice.costsAfterBorder.splitBy(values), ::Shares)
+    val results = invoice.lines.zip(shares) { line, share ->
+        calculate(line, lookUp(line, approvals.getValue(line.number), tariff, on), share)
     }
     val lines = results.mapNotNull { it.amounts }
-    val reasons = results.flatMap { it.reasons } + listOfNotNull(totalTooLarge(lines))
+    val reasons = results.flatMap { it.reasons } + listOfNotNull(totalTooLarge(results))
     // Counting the lines too, so that one without amounts can never be left out in silence.
     if (reasons.isNotEmpty() || lines.size < results.size) return Assessed.Unclear(reasons.distinct())
     return Assessed.Done(Assessment(on, lines))
 }
 
-/** One line as far as it got: every reason that was found, and the amounts if they could be calculated. */
-private class LineResult(val reasons: List<Reason>, val amounts: LineAssessment?)
+/** What one line carries of the two costs of the whole invoice. */
+private class Shares(val transport: Pence, val costs: Pence)
 
-/** What the tariff says about one line. There are [rates] when exactly one duty and one VAT rate count. */
+/** What the tariff says about one line. Without [rates] there is no entry to calculate with. */
 private class Finding(val reasons: List<Reason>, val rates: Rates?)
 
-private class Rates(val entry: TariffEntry, val duty: Rate, val vat: Rate, val notClaimed: List<String>)
+/** A rate is missing when not exactly one of its kind counts. Then a person decides, and nothing is guessed. */
+private class Rates(val entry: TariffEntry, val duty: Rate?, val vat: Rate?, val notClaimed: List<String>)
+
+/** [owed] is the duty and the VAT as far as they are known, or null when they alone pass the limit. */
+private class LineResult(val reasons: List<Reason>, val owed: Pence?, val amounts: LineAssessment?)
 
 private fun lookUp(line: InvoiceLine, approval: Approval, tariff: Tariff, on: LocalDate): Finding {
     val entry = tariff.find(approval.code) ?: return Finding(listOf(Reason.CodeNotFound(line.number)), null)
@@ -56,12 +58,11 @@ private fun lookUp(line: InvoiceLine, approval: Approval, tariff: Tariff, on: Lo
     val reasons = buildList {
         if (baseDuties.size != 1) add(Reason.NoSingleBaseDuty(line.number, baseDuties.size))
         if (standardVats.size != 1) add(Reason.NoSingleVat(line.number, standardVats.size))
-        counting.forEach { addAll(it.reasons(line.number, approval.documents)) }
+        addAll(counting.flatMap { it.reasons(line.number, approval.documents) })
     }
-    val duty = baseDuties.singleOrNull()?.duty
+    val duty = baseDuties.singleOrNull()?.duty as? DutyAmount.Percent
     val vat = standardVats.singleOrNull()
-    if (duty !is DutyAmount.Percent || vat == null) return Finding(reasons, null)
-    return Finding(reasons, Rates(entry, duty.rate, vat.rate, counting.mapNotNull { it.notClaimed() }))
+    return Finding(reasons, Rates(entry, duty?.rate, vat?.rate, counting.mapNotNull { it.notClaimed() }))
 }
 
 private fun MeasureInfo.counts(origin: Origin, on: LocalDate): Boolean =
@@ -91,42 +92,40 @@ private fun Measure.notClaimed(): String? = when (this) {
 
 private const val ROUNDED = "rounded to a whole penny with half a penny up, which is a choice of this project"
 
-/** Stops at the first amount that passes the limit. The customs value needs no rates, so it is always checked. */
-private fun calculate(line: InvoiceLine, finding: Finding, transport: Pence, costs: Pence): LineResult {
-    fun tooLarge(on: Int?, label: String) = LineResult(finding.reasons + Reason.AmountTooLarge(on, label), null)
+/** Goes as far as the rates are known, and stops at the first amount that passes the limit. */
+private fun calculate(line: InvoiceLine, finding: Finding, shares: Shares): LineResult {
+    fun stop(owed: Pence?, tooLarge: String? = null): LineResult {
+        val reason = tooLarge?.let { Reason.AmountTooLarge(line.number, it) }
+        return LineResult(finding.reasons + listOfNotNull(reason), owed, null)
+    }
 
-    val customsValue = line.value.plusOrNull(transport) ?: return tooLarge(line.number, CUSTOMS_VALUE)
-    val rates = finding.rates ?: return LineResult(finding.reasons, null)
-    val duty = customsValue.timesOrNull(rates.duty) ?: return tooLarge(line.number, VAT_VALUE)
-    val vatValue = customsValue.plusOrNull(duty)?.plusOrNull(costs) ?: return tooLarge(line.number, VAT_VALUE)
-    val vat = vatValue.timesOrNull(rates.vat) ?: return tooLarge(null, TOTAL)
+    val nothingKnown = Pence(0)
+    val customsValue = line.value.plusOrNull(shares.transport) ?: return stop(nothingKnown, CUSTOMS_VALUE)
+    val rates = finding.rates ?: return stop(nothingKnown)
+    val dutyRate = rates.duty ?: return stop(nothingKnown)
+    val duty = customsValue.timesOrNull(dutyRate) ?: return stop(null, VAT_VALUE)
+    val vatValue = customsValue.plusOrNull(duty)?.plusOrNull(shares.costs) ?: return stop(duty, VAT_VALUE)
+    val vatRate = rates.vat ?: return stop(duty)
+    val vat = vatValue.timesOrNull(vatRate) ?: return stop(null)
+
     val steps = listOf(
         Step("Value", line.value, "from the invoice"),
-        Step("Share of transport", transport, "transport to the border, split over the lines by their value"),
+        Step("Share of transport", shares.transport, "transport to the border, split over the lines by their value"),
         Step(CUSTOMS_VALUE, customsValue, "value + share of transport"),
-        Step("Duty", duty, "${rates.duty.inPercent()} of the customs value, $ROUNDED"),
-        Step("Share of costs after the border", costs, "costs after the border, split in the same way"),
+        Step("Duty", duty, "${dutyRate.inPercent()} of the customs value, $ROUNDED"),
+        Step("Share of costs after the border", shares.costs, "costs after the border, split in the same way"),
         Step(VAT_VALUE, vatValue, "customs value + duty + share of costs after the border"),
-        Step("VAT", vat, "${rates.vat.inPercent()} of the VAT value, $ROUNDED"),
+        Step("VAT", vat, "${vatRate.inPercent()} of the VAT value, $ROUNDED"),
     )
     val amounts = LineAssessment(
-        line = line.number,
-        code = rates.entry.code,
-        customsValue = customsValue,
-        duty = duty,
-        vatValue = vatValue,
-        vat = vat,
-        steps = steps,
-        reliefsNotClaimed = rates.notClaimed,
-        source = rates.entry.source,
+        line.number, rates.entry.code, customsValue, duty, vatValue, vat, steps, rates.notClaimed, rates.entry.source,
     )
-    return LineResult(finding.reasons, amounts)
+    return LineResult(finding.reasons, duty.plusOrNull(vat), amounts)
 }
 
-/** Lines without amounts could only add to the total. So if the others pass the limit, all of them together do. */
-private fun totalTooLarge(lines: List<LineAssessment>): Reason.AmountTooLarge? {
-    val total = lines.flatMap { listOf(it.duty, it.vat) }
-        .fold<Pence, Pence?>(Pence(0)) { sum, amount -> sum?.plusOrNull(amount) }
+/** What is not known yet could only add to the total. So if the rest passes the limit, all of it does. */
+private fun totalTooLarge(results: List<LineResult>): Reason.AmountTooLarge? {
+    val total = results.map { it.owed }.reduce { sum, owed -> if (owed == null) null else sum?.plusOrNull(owed) }
     return if (total == null) Reason.AmountTooLarge(null, TOTAL) else null
 }
 
