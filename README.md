@@ -34,7 +34,7 @@ Tariff: https://www.trade-tariff.service.gov.uk/api/v2/commodities/7612100000, f
 Contains public sector information licensed under the Open Government Licence v3.0.
 ```
 
-`make test` runs every check there is today. `make record CODE=…` saves the tariff of another code. It needs the network, and `jq`, which comes with macOS.
+`make test` runs every check there is today. `make record CODE=…` saves the tariff of another code, and it is the only one that needs the network. Both use `jq`, which comes with macOS.
 
 ## How it is built
 

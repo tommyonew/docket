@@ -24,6 +24,8 @@ internal sealed interface Answer {
 internal class Question(val invoice: Invoice, val approval: Approval, val on: LocalDate)
 
 private val NAMES = setOf("code", "origin", "value", "docs", "on")
+private val AMOUNT = Regex("""[0-9]+(\.[0-9]{2})?""")
+private val MAX_POUNDS = BigDecimal("10000000")
 
 /** Explains the duty on one line of goods. Every word has the form name=value. */
 internal fun answer(words: List<String>, tariff: Tariff): Answer {
@@ -39,12 +41,10 @@ internal fun answer(words: List<String>, tariff: Tariff): Answer {
 
 /** A word that is left out could make the amount wrong: 8 000 comes as value=8 and 000. */
 private fun typed(words: List<String>): Map<String, String> {
-    val typed = mutableMapOf<String, String>()
-    words.forEach { word ->
-        val name = word.substringBefore('=', missingDelimiterValue = "")
-        require(name in NAMES) { "'$word' is not understood. Write every value without spaces." }
-        require(typed.put(name, word.substringAfter('=')) == null) { "'$word' is the second value for $name" }
-    }
+    val unknown = words.filter { it.substringBefore('=', missingDelimiterValue = "") !in NAMES }
+    require(unknown.isEmpty()) { "'${unknown.joinToString(" ")}' is not understood. Write every value without spaces." }
+    val typed = words.associate { it.substringBefore('=') to it.substringAfter('=') }
+    require(typed.size == words.size) { "a name comes twice in '${words.joinToString(" ")}'" }
     return typed
 }
 
@@ -57,13 +57,11 @@ private fun question(typed: Map<String, String>): Question {
     return Question(Invoice("explain", listOf(line), Pence(0), Pence(0)), approval, day(word("on")))
 }
 
+/** Whole pounds, or pounds and two digits for the pennies: 8.000 can mean 8 or 8,000, so it is not understood. */
 private fun pence(pounds: String): Pence {
-    val why = "'$pounds' is not an amount like 8000 or 8000.50, of at most 10 million pounds"
-    return try {
-        Pence(BigDecimal(pounds).movePointRight(2).longValueExact())
-    } catch (inexact: ArithmeticException) {
-        throw IllegalArgumentException(why, inexact)
-    } catch (wrong: IllegalArgumentException) {
-        throw IllegalArgumentException(why, wrong)
+    val amount = pounds.takeIf(AMOUNT::matches)?.let(::BigDecimal)
+    require(amount != null && amount <= MAX_POUNDS) {
+        "'$pounds' is not an amount like 8000 or 8000.50, of at most $MAX_POUNDS pounds"
     }
+    return Pence(amount.movePointRight(2).longValueExact())
 }

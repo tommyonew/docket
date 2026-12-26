@@ -1,10 +1,13 @@
 # Joins the records of one answer of the UK Trade Tariff API and keeps the import measures.
 # It does not decide what a measure means. That is the work of TariffReader.
-# Whatever is missing or unexpected stops the recording, because a gap would look like "no condition" or "no unit".
+# A field that is missing stops the recording, because a gap would look like "no condition" or "no unit".
+# So does an empty field, unless "or null" is said here.
 
 (.included | map({key: "\(.type)/\(.id)", value: .}) | from_entries) as $records
 | def record($type; $id): $records["\($type)/\($id)"] // error("\($type) \($id) is missing in the answer");
-  def field($name): if type == "object" and has($name) then .[$name] else error("\($name) is missing in the answer") end;
+  def field_or_null($name):
+    if type == "object" and has($name) then .[$name] else error("\($name) is missing in the answer") end;
+  def field($name): field_or_null($name) | if . == null then error("\($name) is empty in the answer") else . end;
   def related($name): field("relationships") | field($name) | field("data");
   def country: test("^[A-Z]{2}$");
   def day:
@@ -15,22 +18,22 @@
   def component:
     {
       expression: field("duty_expression_id"),
-      amount: (field("duty_amount") | text),
-      money: field("monetary_unit_code"),
-      unit: field("measurement_unit_code"),
-      qualifier: field("measurement_unit_qualifier_code")
+      amount: (field_or_null("duty_amount") | text),
+      money: field_or_null("monetary_unit_code"),
+      unit: field_or_null("measurement_unit_code"),
+      qualifier: field_or_null("measurement_unit_qualifier_code")
     };
   def condition:
     {
       code: field("condition_code"),
       action: field("action_code"),
-      document: (field("document_code") | if . == "" then null else . end),
-      amount: (field("condition_duty_amount") | text)
+      document: (field_or_null("document_code") | if . == "" then null else . end),
+      amount: (field_or_null("condition_duty_amount") | text)
     };
-  def additional: # Most measures do not have this relationship at all.
-    .relationships.additional_code.data
-    | if . == null then null
-      else record("additional_code"; .id).attributes | {code: field("code"), description: field("description")} end;
+  def additional_or_null: # Most measures do not have this relationship at all.
+    if field("relationships") | has("additional_code") | not then null
+    else related("additional_code") as $code
+      | record("additional_code"; $code.id).attributes | {code: field("code"), description: field("description")} end;
   def measure:
     related("measure_type").id as $typeId
     | record("measure_type"; $typeId).attributes as $type
@@ -42,8 +45,8 @@
         area: related("geographical_area").id,
         excluded: [related("excluded_countries")[].id],
         from: (.attributes | field("effective_start_date") | day),
-        until: (.attributes | field("effective_end_date") | day),
-        additionalCode: additional,
+        until: (.attributes | field_or_null("effective_end_date") | day),
+        additionalCode: additional_or_null,
         duty: (record("duty_expression"; related("duty_expression").id).attributes | field("base")),
         components: [related("measure_components")[] | record("measure_component"; .id).attributes | component],
         conditions: [related("measure_conditions")[] | record("measure_condition"; .id).attributes | condition]
@@ -55,6 +58,7 @@
 
   .data
 | if .attributes.goods_nomenclature_item_id != $code then error("the answer is about another code") end
+| if .attributes | field_or_null("validity_end_date") != null then error("this code has an end date, and there is no rule for it") end
 | (
     if .type == "commodity" then [related("import_measures")[] | record("measure"; .id) | measure]
     elif .type == "heading" and .attributes.declarable == false then []

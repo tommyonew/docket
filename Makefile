@@ -14,7 +14,10 @@ verify: no-other-test-run test
 # make explain CODE=7612100000 ORIGIN=US VALUE=8000 DOCS=Y053,Y956,Y976
 # Reads the saved files only. The day is today, or ON=2026-12-26.
 ON ?= $(shell date +%F)
+# The shell gives VALUE=8 000 to make as VALUE=8 and a second target, and an amount for 8 pounds would be wrong.
+SPARE = $(filter-out explain,$(MAKECMDGOALS))
 explain:
+	$(if $(SPARE),$(error '$(SPARE)' is not understood. Write every value without spaces))
 	@./gradlew --quiet :docket-service:explain \
 		--args='code=$(CODE) origin=$(ORIGIN) value=$(VALUE) docs=$(DOCS) on=$(ON)'
 

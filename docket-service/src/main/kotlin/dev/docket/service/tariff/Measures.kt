@@ -24,8 +24,8 @@ private val COUNTRY = Regex("[A-Z]{2}")
 
 /** The table of SPEC.md 3.3. Whatever it does not name becomes [Measure.Unknown], so that a person decides. */
 internal fun SavedMeasure.toMeasure(areas: Map<String, List<String>>): Measure {
-    val area = Area(area, countries(area, areas), excluded.flatMap { countries(it, areas) }.toSet())
-    val info = MeasureInfo(id, typeId, description, area, day(from), until?.let(::day))
+    val covered = Area(area, countries(area, areas), excluded.flatMap { countries(it, areas) }.toSet())
+    val info = MeasureInfo(id, typeId, description, covered, day(from), until?.let(::day))
     return when {
         typeId in RELIEFS -> Measure.Relief(info, dutyAmount())
         typeId == VALUE_ADDED_TAX -> vat(info)

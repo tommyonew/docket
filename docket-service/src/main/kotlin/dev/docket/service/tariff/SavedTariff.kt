@@ -4,7 +4,7 @@ import kotlinx.serialization.Serializable
 
 /** One file as tools/record-tariff.sh writes it. The names and the values are still those of the tariff. */
 @Serializable
-internal class SavedTariff(
+internal data class SavedTariff(
     val source: SavedSource,
     val code: String,
     val type: String,
@@ -16,10 +16,10 @@ internal class SavedTariff(
 )
 
 @Serializable
-internal class SavedSource(val url: String, val fetchedOn: String, val sha256: String)
+internal data class SavedSource(val url: String, val fetchedOn: String, val sha256: String)
 
 @Serializable
-internal class SavedMeasure(
+internal data class SavedMeasure(
     val id: Long,
     val typeId: String,
     val series: String,
@@ -35,11 +35,11 @@ internal class SavedMeasure(
 )
 
 @Serializable
-internal class SavedAdditionalCode(val code: String, val description: String)
+internal data class SavedAdditionalCode(val code: String, val description: String)
 
 /** One part of a duty. Without [money] and [unit] the amount is a percentage. */
 @Serializable
-internal class SavedComponent(
+internal data class SavedComponent(
     val expression: String,
     val amount: String?,
     val money: String?,
@@ -48,4 +48,4 @@ internal class SavedComponent(
 )
 
 @Serializable
-internal class SavedCondition(val code: String, val action: String, val document: String?, val amount: String?)
+internal data class SavedCondition(val code: String, val action: String, val document: String?, val amount: String?)

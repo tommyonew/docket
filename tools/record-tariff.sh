@@ -21,7 +21,9 @@ jq --raw-output --from-file tools/keep.jq --arg code "$code" --arg url "$url" --
 
 # The whole folder is built as a copy first. A file without content, new or old, stops the script before anything changes.
 mkdir -p tariff "$work/tariff"
-find tariff -name '*.json' -exec cp {} "$work/tariff/" \;
+shopt -s nullglob
+older=(tariff/*.json)
+if [[ ${#older[@]} -gt 0 ]]; then cp "${older[@]}" "$work/tariff/"; fi
 mv "$work/kept.json" "$work/tariff/$code.json"
 {
   cat <<'TEXT'
