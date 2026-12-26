@@ -10,6 +10,7 @@ import dev.docket.domain.duty.Reason.UnknownMeasure
 import dev.docket.domain.money.Pence
 import dev.docket.domain.money.Rate
 import dev.docket.domain.tariff.Area
+import dev.docket.domain.tariff.CommodityCode
 import dev.docket.domain.tariff.DocumentCode
 import dev.docket.domain.tariff.DutyAmount
 import dev.docket.domain.tariff.Measure
@@ -191,6 +192,28 @@ class AssessTest {
     fun `D8 an unknown measure that does not count is no reason`() {
         val ended = Measure.Unknown(info("552", until = DAY.minusDays(1)), "no rule for type 552")
         lineOf(assessOneLine(baseDuty(120_000), vat(200_000), ended)).duty shouldBe Pence(1_200)
+    }
+
+    @Test
+    fun `D9 every reason names its own line`() {
+        val nowhere = CommodityCode("3333333333")
+        val heading = CommodityCode("4444444444")
+        val messy = CommodityCode("5555555555")
+        val tariff = tariff(
+            exampleB,
+            entry(heading, declarable = false),
+            entry(messy, vat(200_000), vat(50_000), control(setOf(Y053))),
+        )
+        val codes = listOf(CODE_B, nowhere, heading, messy)
+        val approvals = codes.withIndex().associate { (index, code) -> index + 1 to approval(code) }
+        val invoice = invoice(line(1, 100), line(2, 100), line(3, 100), line(4, 100))
+        reasonsOf(assess(invoice, approvals, tariff, DAY)) shouldBe listOf(
+            CodeNotFound(2),
+            NotDeclarable(3),
+            NoSingleBaseDuty(4, 0),
+            NoSingleVat(4, 2),
+            DocumentMissing(4, "measure 724", setOf(Y053)),
+        )
     }
 
     @Test
