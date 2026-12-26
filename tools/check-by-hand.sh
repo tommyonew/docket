@@ -1,13 +1,13 @@
 #!/bin/bash
-# Tommy writes the files of the list in PLAN.md 3.1. This fails when a commit that Claude signed changes one of them.
+# Tommy writes the files of the list in tools/by-hand.txt. This fails when a commit that Claude signed changes one of them.
 # Only the commit that creates the file may be signed, while every body in it is still TODO("by hand").
 set -euo pipefail
 cd "$(git rev-parse --show-toplevel)"
 folder=docket-domain/src/main/kotlin/dev/docket/domain
 
-files=$(awk '/^### /{ in_list = ($2 == "3.1") } in_list && /^\| `/{ split($0, part, "`"); print part[2] }' PLAN.md)
+files=$(grep -vE '^[[:space:]]*(#|$)' tools/by-hand.txt || true)
 if [ -z "$files" ]; then
-    echo "check-by-hand: PLAN.md 3.1 lists no file" >&2
+    echo "check-by-hand: tools/by-hand.txt lists no file" >&2
     exit 1
 fi
 
@@ -78,6 +78,6 @@ for file in $files; do
     done
 done
 if [ $failed = 1 ]; then
-    echo "check-by-hand: take the change out of that commit, or see CLAUDE.md 3 if Tommy asked for it" >&2
+    echo "check-by-hand: take the change out of that commit, or take the file off tools/by-hand.txt if Tommy asked for it" >&2
 fi
 exit $failed

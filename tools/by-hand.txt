@@ -1,0 +1,6 @@
+# Tommy writes these files by hand. The paths are below docket-domain/src/main/kotlin/dev/docket/domain/.
+money/Money.kt
+duty/Assess.kt
+declaration/States.kt
+filing/NextStep.kt
+filing/Decide.kt
