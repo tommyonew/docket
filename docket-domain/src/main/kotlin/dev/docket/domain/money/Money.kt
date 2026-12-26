@@ -1,6 +1,6 @@
 package dev.docket.domain.money
 
-private const val MAX_PENCE = 1_000_000_000L
+internal const val MAX_PENCE = 1_000_000_000L
 private const val RATE_SCALE = 1_000_000L
 
 /** Whole pence, from 0 to 1_000_000_000, which is 10 million pounds. */

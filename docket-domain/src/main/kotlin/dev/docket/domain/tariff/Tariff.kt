@@ -3,17 +3,33 @@ package dev.docket.domain.tariff
 import dev.docket.domain.money.Rate
 import java.time.LocalDate
 
+private val tenDigits = Regex("[0-9]{10}")
+private val twoCapitals = Regex("[A-Z]{2}")
+private val fourCapitalsOrDigits = Regex("[A-Z0-9]{4}")
+
 /** Exactly 10 digits. */
 @JvmInline
-public value class CommodityCode(public val digits: String)
+public value class CommodityCode(public val digits: String) {
+    init {
+        require(tenDigits.matches(digits)) { "a commodity code has 10 digits, not '$digits'" }
+    }
+}
 
 /** A country as two capital letters. */
 @JvmInline
-public value class Origin(public val country: String)
+public value class Origin(public val country: String) {
+    init {
+        require(twoCapitals.matches(country)) { "an origin has two capital letters, not '$country'" }
+    }
+}
 
 /** Four capital letters or digits, for example Y053. */
 @JvmInline
-public value class DocumentCode(public val text: String)
+public value class DocumentCode(public val text: String) {
+    init {
+        require(fourCapitalsOrDigits.matches(text)) { "a document code has 4 capital letters or digits, not '$text'" }
+    }
+}
 
 public sealed interface DutyAmount {
     public data class Percent(val rate: Rate) : DutyAmount
@@ -23,7 +39,7 @@ public sealed interface DutyAmount {
 }
 
 public data class Area(val id: String, val members: Set<Origin>, val excluded: Set<Origin>) {
-    public fun covers(origin: Origin): Boolean = TODO()
+    public fun covers(origin: Origin): Boolean = origin in members && origin !in excluded
 }
 
 /** One group of an import control. The importer must name one of the accepted codes. */
@@ -48,7 +64,12 @@ public sealed interface Measure {
 
     public data class Relief(override val info: MeasureInfo, val duty: DutyAmount) : Measure
 
-    public data class Control(override val info: MeasureInfo, val groups: List<ConditionGroup>) : Measure
+    /** A control without a condition would let everything through, so the reader makes it [Unknown]. */
+    public data class Control(override val info: MeasureInfo, val groups: List<ConditionGroup>) : Measure {
+        init {
+            require(groups.isNotEmpty()) { "control ${info.id} has no condition" }
+        }
+    }
 
     public data class Unknown(override val info: MeasureInfo, val why: String) : Measure
 }
