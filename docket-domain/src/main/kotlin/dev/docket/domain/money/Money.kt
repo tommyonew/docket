@@ -3,6 +3,9 @@ package dev.docket.domain.money
 internal const val MAX_PENCE = 1_000_000_000L
 private const val RATE_SCALE = 1_000_000L
 
+/** The largest product of pence and rate that still rounds to the limit. */
+private const val MAX_PRODUCT = MAX_PENCE * RATE_SCALE + RATE_SCALE / 2 - 1
+
 /** Whole pence, from 0 to 1_000_000_000, which is 10 million pounds. */
 @JvmInline
 public value class Pence(public val value: Long) {
@@ -22,10 +25,11 @@ public value class Rate(public val perMillion: Long) {
 public operator fun Pence.plus(other: Pence): Pence = Pence(Math.addExact(value, other.value))
 
 /** Null when the sum passes the limit. */
-internal fun Pence.plusOrNull(other: Pence): Pence? = TODO()
+internal fun Pence.plusOrNull(other: Pence): Pence? = if (other.value > MAX_PENCE - value) null else this + other
 
 /** Null when the product passes the limit, however large the rate is. */
-internal fun Pence.timesOrNull(rate: Rate): Pence? = TODO()
+internal fun Pence.timesOrNull(rate: Rate): Pence? =
+    if (value > 0 && rate.perMillion > MAX_PRODUCT / value) null else this * rate
 
 /** Half a penny goes up. */
 public operator fun Pence.times(rate: Rate): Pence {
