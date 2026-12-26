@@ -1,6 +1,6 @@
 # Progress
 Now: S03
-Waiting for Tommy: nothing
+Waiting for Tommy: what `assess` answers when an amount passes 10 million pounds. S03 is built on `slice/S03` without that case, and there it still ends in an exception.
 
 | Slice | Date | Commit | Decisions |
 | --- | --- | --- | --- |
