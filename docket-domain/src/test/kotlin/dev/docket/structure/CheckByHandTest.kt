@@ -9,6 +9,7 @@ import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.ValueSource
 import java.io.File
 
+private const val LIST = "tools/by-hand.txt"
 private const val MONEY = "docket-domain/src/main/kotlin/dev/docket/domain/money/Money.kt"
 private const val SIGNATURE = "Co-Authored-By: Claude Opus <noreply@anthropic.com>"
 private val EMPTY = """
@@ -49,10 +50,10 @@ class CheckByHandTest {
     lateinit var repository: File
 
     @BeforeEach
-    fun `start with a plan that lists one file`() {
+    fun `start with a list of one file`() {
         git("init", "--quiet", "--initial-branch=main")
-        write("PLAN.md", "### 3.1 Written by hand\n\n| File | Slice |\n| --- | --- |\n| `money/Money.kt` | S02 |\n")
-        commit("plan", SIGNATURE)
+        write(LIST, "# Written by hand\n\nmoney/Money.kt\n")
+        commit("list", SIGNATURE)
     }
 
     @Test
@@ -177,16 +178,16 @@ class CheckByHandTest {
     @Test
     fun `a file that left the list is not checked`() {
         write(MONEY, WRITTEN)
-        write("PLAN.md", "### 3.1 Written by hand\n\n| `duty/Assess.kt` | S03 |\n")
+        write(LIST, "duty/Assess.kt\n")
         commit("money by Claude, as Tommy asked", SIGNATURE)
         exitCode() shouldBe 0
     }
 
     @Test
-    fun `a plan without a list is an error`() {
-        write("PLAN.md", "### 3.1 Written by hand\n")
-        commit("plan")
-        refusal() shouldContain "PLAN.md"
+    fun `an empty list is an error`() {
+        write(LIST, "# Written by hand\n")
+        commit("list")
+        refusal() shouldContain LIST
     }
 
     private fun mergeTheWorkOfTommy() {
