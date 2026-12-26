@@ -1,6 +1,6 @@
 # Progress
-Now: S03
-Waiting for Tommy: nothing
+Now: S03, blocked
+Waiting for Tommy: whether S03, which is built on `slice/S03`, may be merged. The fifth review found no wrong behaviour, but no test noticed an unknown duty rate that is taken as 0%. Tests for that were added after the review, and no main code has changed since. Also open: when the duty is unknown but customs value and costs already pass the limit, only the unknown duty is named today.
 
 | Slice | Date | Commit | Decisions |
 | --- | --- | --- | --- |

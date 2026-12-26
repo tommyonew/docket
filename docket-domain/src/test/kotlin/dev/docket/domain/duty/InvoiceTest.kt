@@ -1,0 +1,46 @@
+package dev.docket.domain.duty
+
+import dev.docket.domain.money.Pence
+import io.kotest.assertions.throwables.shouldNotThrowAny
+import io.kotest.assertions.throwables.shouldThrow
+import org.junit.jupiter.api.Test
+
+class InvoiceTest {
+    @Test
+    fun `an invoice has 1 to 99 lines`() {
+        shouldNotThrowAny { invoice(*Array(99) { line(it + 1, 100) }) }
+        shouldThrow<IllegalArgumentException> { invoice() }
+        shouldThrow<IllegalArgumentException> { invoice(*Array(100) { line(it + 1, 100) }) }
+    }
+
+    @Test
+    fun `the lines are numbered from 1 in order`() {
+        shouldThrow<IllegalArgumentException> { invoice(line(0, 100)) }
+        shouldThrow<IllegalArgumentException> { invoice(line(1, 100), line(1, 100)) }
+        shouldThrow<IllegalArgumentException> { invoice(line(2, 100), line(1, 100)) }
+    }
+
+    @Test
+    fun `the value of a line is at least 1 penny`() {
+        shouldNotThrowAny { line(1, 1) }
+        shouldThrow<IllegalArgumentException> { line(1, 0) }
+    }
+
+    @Test
+    fun `all lines together stay within 10 million pounds`() {
+        shouldNotThrowAny { invoice(line(1, 999_999_999), line(2, 1)) }
+        shouldThrow<IllegalArgumentException> { invoice(line(1, 999_999_999), line(2, 2)) }
+    }
+
+    @Test
+    fun `the text of a line has 1 to 300 characters`() {
+        shouldNotThrowAny { InvoiceLine(1, "x".repeat(300), Pence(100), US) }
+        shouldThrow<IllegalArgumentException> { InvoiceLine(1, "", Pence(100), US) }
+        shouldThrow<IllegalArgumentException> { InvoiceLine(1, "x".repeat(301), Pence(100), US) }
+    }
+
+    @Test
+    fun `an approval has the name of a person`() {
+        shouldThrow<IllegalArgumentException> { Approval(CODE_A, emptySet(), " ") }
+    }
+}
