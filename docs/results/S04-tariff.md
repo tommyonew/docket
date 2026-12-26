@@ -32,7 +32,7 @@ Read from the saved files with `jq`, without the Kotlin reader. 6113000000 is a 
 | 8518290010 | 305 | Value added tax | 20.00 % | – |
 
 - The aluminium tubes need three documents, one for each condition code of the control. One document can serve several codes.
-- The tariff itself lists the combinations of documents that open this control: `9066`, `Y926` or `Y986` alone, or `Y053` or `Y054` with `Y956` and one of `Y123`, `Y124` and `Y976`. “One document for each condition code” allows the same ones.
+- The full answer of the tariff also lists the combinations of documents that open this control: `9066`, `Y926` or `Y986` alone, or `Y053` or `Y054` with `Y956` and one of `Y123`, `Y124` and `Y976`. “One document for each condition code” allows the same ones. All 512 selections of the nine documents were compared, and none differs.
 - Poultry has no standard VAT rate, only the zero rate with the code `VATZ`.
 - The loudspeakers have had a measure of type 109 since April 16, 2026. It asks for the number of pieces. Docket has no rule for it, so a person decides.
 

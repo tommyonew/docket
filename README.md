@@ -18,7 +18,7 @@ make explain CODE=7612100000 ORIGIN=US VALUE=8000 DOCS=Y053,Y956,Y976
 
 The answer has every amount with its reason. Duty is £480.00 and VAT is £1,696.00. It also lists the reliefs that nobody claimed, and the tariff file with its date.
 
-Leave out one of the documents, and there is no amount at all, only what a person must decide first:
+Name only `Y053`, and there is no amount at all, only what a person must decide first:
 
 ```text
 $ make explain CODE=7612100000 ORIGIN=US VALUE=8000 DOCS=Y053 ON=2026-12-26
