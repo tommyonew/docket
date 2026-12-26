@@ -6,9 +6,7 @@ Docket is a small customs filing service in Kotlin and Spring Boot. It takes an 
 
 **This is in progress.** So far there is the build with its quality gates. The duty rules, the database, the gRPC API and the fake office come next, slice by slice.
 
-- [SPEC.md](SPEC.md) says what gets built.
-- [PLAN.md](PLAN.md) has the slices, and [PROGRESS.md](PROGRESS.md) says where the work stands.
-- [CLAUDE.md](CLAUDE.md) has the working rules for Claude Code.
+[PROGRESS.md](PROGRESS.md) says where the work stands.
 
 `make test` runs every check there is today. On a Mac it needs Java 17 from Homebrew (`brew install openjdk@17`), but no Docker.
 

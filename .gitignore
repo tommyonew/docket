@@ -4,3 +4,8 @@ build/
 .idea/
 *.iml
 .DS_Store
+
+# Notes that stay on this machine.
+/SPEC.md
+/PLAN.md
+/CLAUDE.md
