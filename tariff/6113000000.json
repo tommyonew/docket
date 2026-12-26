@@ -1,0 +1,13 @@
+{
+  "source": {"url":"https://www.trade-tariff.service.gov.uk/api/v2/commodities/6113000000","fetchedOn":"2026-12-26","sha256":"deb10139899e4e5934cb79416fd0d44720281a8a4815e98d457bf0bcd5031526"},
+  "code": "6113000000",
+  "type": "heading",
+  "declarable": false,
+  "description": "Garments, made up of knitted or crocheted fabrics of heading 5903, 5906 or 5907",
+  "areas": {
+
+  },
+  "measures": [
+
+  ]
+}

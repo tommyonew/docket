@@ -2,7 +2,7 @@
 JAVA_HOME ?= $(shell brew --prefix openjdk@17)/libexec/openjdk.jdk/Contents/Home
 export JAVA_HOME
 
-.PHONY: test verify no-other-test-run
+.PHONY: test verify record no-other-test-run
 
 # Every gate that needs no Docker.
 test:
@@ -10,6 +10,10 @@ test:
 
 # The gate of a slice. S06 adds the integration tests.
 verify: no-other-test-run test
+
+# Needs the network. One code at a time: make record CODE=7612100000
+record:
+	@tools/record-tariff.sh '$(CODE)'
 
 # Two test runs do not fit into the memory of the Mac mini.
 no-other-test-run:
