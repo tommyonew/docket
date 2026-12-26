@@ -5,15 +5,46 @@ import io.kotest.matchers.string.shouldContain
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.io.TempDir
+import org.junit.jupiter.params.ParameterizedTest
+import org.junit.jupiter.params.provider.ValueSource
 import java.io.File
 
 private const val MONEY = "docket-domain/src/main/kotlin/dev/docket/domain/money/Money.kt"
 private const val SIGNATURE = "Co-Authored-By: Claude Opus <noreply@anthropic.com>"
-private const val EMPTY = "class Pence(val value: Long)\n\nfun Pence.plus(other: Pence): Pence = TODO(\"by hand\")\n"
+private val EMPTY = """
+    package dev.docket.domain.money
+
+    import java.time.Instant
+
+    /** Half a penny goes up: a = b { c } // see D11 */
+    @JvmInline
+    public value class Pence(public val value: Long)
+
+    public operator fun Pence.times(rate: Rate): Pence = TODO("by hand")
+
+    public fun Pence.splitBy(weights: List<Pence>): List<Pence> {
+        TODO("by hand")
+    }
+
+    public enum class Step { SEND, ASK }
+
+    public fun interface Tariff { public fun find(code: Code): Entry? }
+
+    public sealed interface Sent : Declaration {
+        public val total: Pence get() = TODO("by hand")
+        public fun release(at: Instant): Released
+    }
+
+    public data class Filing internal constructor(override val id: Id, val of: (Long) -> Long) : Sent {
+        override fun release(at: Instant): Released = TODO("by hand")
+    }
+""".trimIndent()
 private const val WRITTEN = "class Pence(val value: Long)\n\nfun Pence.plus(other: Pence): Pence = Pence(value)\n"
 
 /** Runs the script in a small repository of its own. */
 class CheckByHandTest {
+    private val script = projectRoot.resolve("tools/check-by-hand.sh").path
+
     @TempDir
     lateinit var repository: File
 
@@ -35,6 +66,26 @@ class CheckByHandTest {
     fun `Claude may not create the file with a body`() {
         write(MONEY, WRITTEN)
         commit("money", SIGNATURE)
+        refusal() shouldContain MONEY
+    }
+
+    @ParameterizedTest
+    @ValueSource(
+        strings = [
+            "class Pence(val value: Long) { constructor(text: String) : this(text.toLong()) { check(value > 0) } }",
+            "fun half(a: Long): Long = TODO(\"by hand\") + a / 2",
+            "fun half(@Named(Pence::class) a: Long): Long { return a / 2 }",
+            "enum class Half(val of: (Long) -> Long) { DOWN({ it / 2 }) }",
+            "enum class Half { DOWN { override fun of(a: Long) = TODO(\"by hand\") } }",
+            "class Half(val a: Long = 2)",
+            "class Half : Rounding(2)",
+            "class Half { init { println() } }",
+            "val half: Long by lazy { 2 }",
+        ],
+    )
+    fun `Claude may not hide code between the signatures`(code: String) {
+        write(MONEY, "$code\n")
+        commit("signatures", SIGNATURE)
         refusal() shouldContain MONEY
     }
 
@@ -67,6 +118,16 @@ class CheckByHandTest {
         mergeTheWorkOfTommy()
         write(MONEY, "$WRITTEN// changed\n")
         git("commit", "--quiet", "--all", "--amend", "--no-edit")
+        refusal() shouldContain MONEY
+    }
+
+    @Test
+    fun `a merge that Claude signs may not lose the work of Tommy`() {
+        git("switch", "--quiet", "--create", "slice/S02")
+        write(MONEY, WRITTEN)
+        commit("money")
+        git("switch", "--quiet", "main")
+        git("merge", "--quiet", "--strategy=ours", "--message", "merge\n\n$SIGNATURE", "slice/S02")
         refusal() shouldContain MONEY
     }
 
@@ -130,6 +191,4 @@ class CheckByHandTest {
         )
         return builder.start()
     }
-
-    private val script = File("../tools/check-by-hand.sh").canonicalPath
 }
