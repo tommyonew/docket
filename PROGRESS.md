@@ -1,6 +1,6 @@
 # Progress
 Now: S04
-Waiting for Tommy: nothing
+Waiting for Tommy: what `make explain` answers for a day before its tariff file was fetched. A measure that ended before that day is not in the file, so the amount can be wrong. Today it answers, and shows the day of the file. This does not block S04.
 
 | Slice | Date | Commit | Decisions |
 | --- | --- | --- | --- |

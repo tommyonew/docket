@@ -115,3 +115,39 @@ A person must decide first:
 Tariff: https://www.trade-tariff.service.gov.uk/api/v2/commodities/6113000000, fetched on 2026-12-26
 Contains public sector information licensed under the Open Government Licence v3.0.
 ```
+
+## How the first two results were made
+
+The table is the output of this `jq` program for each saved file:
+
+```jq
+.areas as $areas | .code as $code | .measures[]
+| select((.area == "US" or (($areas[.area] // []) | index("US"))) and ((.excluded | index("US")) | not))
+| [$code, .typeId, .description + (if .additionalCode then " (\(.additionalCode.code))" else "" end), .duty,
+   ([.conditions[] | select(.document)] | group_by(.code)
+     | map("\(.[0].code): \(map(.document) | sort | join(", "))") | join("; "))]
+| join(" | ")
+```
+
+The comparison of the 512 selections needs the full answer, which is not saved here. `curl` fetches it from the address in SOURCES.md, and its hash is there too:
+
+```python
+import json, itertools
+d=json.load(open("full.json"))
+r={(x["type"],x["id"]):x for x in d["included"]}
+g=r[("measure_condition_permutation_group","20232830-n/a")]
+combos=[{r[("measure_condition",c["id"])]["attributes"]["document_code"] for c in r[("measure_condition_permutation",p["id"])]["relationships"]["measure_conditions"]["data"]} for p in g["relationships"]["permutations"]["data"]]
+groups={}
+for c in r[("measure","20232830")]["relationships"]["measure_conditions"]["data"]:
+    a=r[("measure_condition",c["id"])]["attributes"]
+    if a["document_code"]: groups.setdefault(a["condition_code"],set()).add(a["document_code"])
+codes=sorted(set().union(*groups.values())); n=bad=0
+for k in range(len(codes)+1):
+    for s in map(set,itertools.combinations(codes,k)):
+        n+=1; bad += all(s&x for x in groups.values()) != any(c<=s for c in combos)
+print(len(codes),"codes,",n,"selections of documents,",bad,"where our rule and the list of the tariff differ")
+```
+
+```text
+9 codes, 512 selections of documents, 0 where our rule and the list of the tariff differ
+```
