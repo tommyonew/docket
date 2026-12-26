@@ -28,9 +28,9 @@ public data class Assessment(val on: LocalDate, val lines: List<LineAssessment>)
     public val total: Pence = duty + vat
 }
 
-/** Why a person must decide. */
+/** Why a person must decide. Without a [line] it is about the whole declaration. */
 public sealed interface Reason {
-    public val line: Int
+    public val line: Int?
 
     public data class CodeNotFound(override val line: Int) : Reason
 
@@ -45,6 +45,9 @@ public sealed interface Reason {
     /** [measure] describes the control, and [oneOf] names every code that it accepts. */
     public data class DocumentMissing(override val line: Int, val measure: String, val oneOf: Set<DocumentCode>) :
         Reason
+
+    /** More than 10 million pounds. [label] names the step, or the total of duty and VAT over all lines. */
+    public data class AmountTooLarge(override val line: Int?, val label: String) : Reason
 
     public data class UnknownMeasure(override val line: Int, val typeId: String, val description: String) : Reason
 }

@@ -21,6 +21,12 @@ public value class Rate(public val perMillion: Long) {
 
 public operator fun Pence.plus(other: Pence): Pence = Pence(Math.addExact(value, other.value))
 
+/** Null when the sum passes the limit. */
+internal fun Pence.plusOrNull(other: Pence): Pence? = TODO()
+
+/** Null when the product passes the limit, however large the rate is. */
+internal fun Pence.timesOrNull(rate: Rate): Pence? = TODO()
+
 /** Half a penny goes up. */
 public operator fun Pence.times(rate: Rate): Pence {
     val millionths = Math.multiplyExact(value, rate.perMillion)
