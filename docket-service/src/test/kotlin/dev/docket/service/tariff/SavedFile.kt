@@ -24,23 +24,25 @@ internal fun component(
 internal fun condition(code: String, action: String, document: String? = null, amount: String? = null) =
     """{"code":"$code","action":"$action","document":${json(document)},"amount":${json(amount)}}"""
 
-internal fun measure(
-    typeId: String,
-    series: String = "C",
-    area: String = "US",
-    excluded: List<String> = emptyList(),
-    additionalCode: String? = null,
-    duty: String = "6.00 %",
-    components: List<String> = listOf(percent("6.0")),
-    conditions: List<String> = emptyList(),
-): String {
-    val additional = additionalCode?.let { """{"code":"$it","description":"text of $it"}""" }
-    return """{"id":1,"typeId":"$typeId","series":"$series","description":"measure $typeId","area":"$area",
-        "excluded":[${excluded.joinToString { json(it) }}],"from":"2021-01-01","until":"2026-12-31",
+/** One measure of the file. Its text is the JSON. */
+internal data class Invented(
+    val typeId: String,
+    val series: String = "C",
+    val area: String = "US",
+    val excluded: List<String> = emptyList(),
+    val additionalCode: String? = null,
+    val duty: String = "6.00 %",
+    val components: List<String> = listOf(percent("6.0")),
+    val conditions: List<String> = emptyList(),
+) {
+    private val additional = additionalCode?.let { """{"code":"$it","description":"text of $it"}""" }
+
+    override fun toString() = """{"id":1,"typeId":"$typeId","series":"$series","description":"measure $typeId",
+        "area":"$area","excluded":[${excluded.joinToString { json(it) }}],"from":"2021-01-01","until":"2026-12-31",
         "additionalCode":$additional,"duty":"$duty","components":$components,"conditions":$conditions}"""
 }
 
-internal fun control(vararg conditions: String, additionalCode: String? = null) = measure(
+internal fun control(vararg conditions: String, additionalCode: String? = null) = Invented(
     "724",
     series = "B",
     additionalCode = additionalCode,
@@ -64,6 +66,6 @@ internal fun Path.entryWith(
     return TariffReader(this).find(CommodityCode(CODE)).shouldNotBeNull()
 }
 
-internal fun Path.read(measure: String): Measure = entryWith(measure).measures.single()
+internal fun Path.read(measure: Invented): Measure = entryWith(measure.toString()).measures.single()
 
 private fun json(text: String?) = if (text == null) "null" else "\"$text\""

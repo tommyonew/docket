@@ -1,0 +1,97 @@
+{
+  "data": {
+    "type": "commodity",
+    "attributes": {
+      "goods_nomenclature_item_id": "1234567890",
+      "description_plain": "invented tubes",
+      "declarable": true,
+      "validity_end_date": null
+    },
+    "relationships": {"import_measures": {"data": [{"id": "7"}, {"id": "-8"}]}}
+  },
+  "included": [
+    {
+      "type": "measure",
+      "id": "7",
+      "attributes": {
+        "id": 7,
+        "effective_start_date": "2021-01-01T00:00:00.000Z",
+        "effective_end_date": "2027-01-31T23:59:59.000Z"
+      },
+      "relationships": {
+        "measure_type": {"data": {"id": "103"}},
+        "geographical_area": {"data": {"id": "1011"}},
+        "excluded_countries": {"data": [{"id": "FR"}, {"id": "1013"}]},
+        "additional_code": {"data": {"id": "a"}},
+        "duty_expression": {"data": {"id": "7-text"}},
+        "measure_components": {"data": [{"id": "p1"}, {"id": "p2"}]},
+        "measure_conditions": {"data": [{"id": "c1"}, {"id": "c2"}]}
+      }
+    },
+    {
+      "type": "measure",
+      "id": "-8",
+      "attributes": {"id": -8, "effective_start_date": "2024-02-01T00:00:00.000Z", "effective_end_date": null},
+      "relationships": {
+        "measure_type": {"data": {"id": "724"}},
+        "geographical_area": {"data": {"id": "US"}},
+        "excluded_countries": {"data": []},
+        "duty_expression": {"data": {"id": "8-text"}},
+        "measure_components": {"data": []},
+        "measure_conditions": {"data": [{"id": "c3"}]}
+      }
+    },
+    {"type": "measure_type", "id": "103", "attributes": {"measure_type_series_id": "C", "description": "invented duty"}},
+    {"type": "measure_type", "id": "724", "attributes": {"measure_type_series_id": "B", "description": "invented control"}},
+    {"type": "additional_code", "id": "a", "attributes": {"code": "2500", "description": "invented code"}},
+    {"type": "duty_expression", "id": "7-text", "attributes": {"base": "8.50 % + 100.00 GBP / 100 kg"}},
+    {"type": "duty_expression", "id": "8-text", "attributes": {"base": ""}},
+    {
+      "type": "measure_component",
+      "id": "p1",
+      "attributes": {
+        "duty_expression_id": "01",
+        "duty_amount": 8.5,
+        "monetary_unit_code": null,
+        "measurement_unit_code": null,
+        "measurement_unit_qualifier_code": null
+      }
+    },
+    {
+      "type": "measure_component",
+      "id": "p2",
+      "attributes": {
+        "duty_expression_id": "04",
+        "duty_amount": 100.0,
+        "monetary_unit_code": "GBP",
+        "measurement_unit_code": "DTN",
+        "measurement_unit_qualifier_code": "E"
+      }
+    },
+    {
+      "type": "measure_condition",
+      "id": "c1",
+      "attributes": {"condition_code": "B", "action_code": "27", "document_code": "C990", "condition_duty_amount": 5.5}
+    },
+    {
+      "type": "measure_condition",
+      "id": "c2",
+      "attributes": {"condition_code": "B", "action_code": "07", "document_code": "", "condition_duty_amount": null}
+    },
+    {
+      "type": "measure_condition",
+      "id": "c3",
+      "attributes": {"condition_code": "C", "action_code": "26", "document_code": "Y053", "condition_duty_amount": null}
+    },
+    {
+      "type": "geographical_area",
+      "id": "1011",
+      "relationships": {"children_geographical_areas": {"data": [{"id": "US"}, {"id": "FR"}, {"id": "NO"}]}}
+    },
+    {
+      "type": "geographical_area",
+      "id": "1013",
+      "relationships": {"children_geographical_areas": {"data": [{"id": "NO"}]}}
+    }
+  ]
+}

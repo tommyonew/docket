@@ -1,8 +1,6 @@
 package dev.docket.service.tariff
 
-import dev.docket.domain.money.Rate
 import dev.docket.domain.tariff.CommodityCode
-import dev.docket.domain.tariff.DutyAmount
 import dev.docket.domain.tariff.Measure
 import io.kotest.assertions.withClue
 import io.kotest.matchers.nulls.shouldNotBeNull
@@ -10,104 +8,118 @@ import io.kotest.matchers.shouldBe
 import io.kotest.matchers.shouldNotBe
 import io.kotest.matchers.string.shouldContain
 import io.kotest.matchers.types.shouldBeInstanceOf
+import kotlinx.serialization.json.Json
+import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.io.TempDir
 import java.nio.file.Path
+import java.security.MessageDigest
+import java.util.HexFormat
 import kotlin.io.path.copyTo
 import kotlin.io.path.createDirectories
 import kotlin.io.path.readText
 import kotlin.io.path.writeText
 
-/** The curl of these tests: it copies the invented answer to the file that the script asks for. */
+/** It copies the invented answer to the file that the script asks for. */
 private const val CURL = """#!/bin/bash
 while [[ "${'$'}1" != --output ]]; do shift; done
 cp "${'$'}ANSWER" "${'$'}2"
 """
 
-/** Runs tools/record-tariff.sh in a folder of its own, without a network. */
+private const val DATE = """#!/bin/bash
+[[ "${'$'}*" == "-u +%F" ]] && echo 2026-12-26
+"""
+
+/** Runs tools/record-tariff.sh in a folder of its own, with a curl and a date of its own. */
 class RecordTariffTest {
     @TempDir
     private lateinit var folder: Path
 
     private val saved get() = folder.resolve("tariff/$CODE.json")
     private val sources get() = folder.resolve("tariff/SOURCES.md")
+    private val good = resource("answer.json")
 
-    /** One base duty with a condition for the area 1011, in the form of the real answers. */
-    private val good = """{
-        "data": {"type": "commodity", "relationships": {"import_measures": {"data": [{"id": "7"}]}},
-          "attributes": {"goods_nomenclature_item_id": "$CODE", "declarable": true, "description_plain": "tubes"}},
-        "included": [
-          {"type": "measure", "id": "7",
-            "attributes": {"id": 7, "effective_start_date": "2021-01-01T00:00:00.000Z", "effective_end_date": null},
-            "relationships": {"measure_type": {"data": {"id": "103"}}, "geographical_area": {"data": {"id": "1011"}},
-              "excluded_countries": {"data": []}, "duty_expression": {"data": {"id": "d"}},
-              "measure_components": {"data": [{"id": "p"}]}, "measure_conditions": {"data": [{"id": "c"}]}}},
-          {"type": "measure_type", "id": "103",
-            "attributes": {"measure_type_series_id": "C", "description": "Third country duty"}},
-          {"type": "duty_expression", "id": "d", "attributes": {"base": "6.00 %"}},
-          {"type": "measure_component", "id": "p", "attributes": {"duty_expression_id": "01", "duty_amount": 6.0,
-            "monetary_unit_code": null, "measurement_unit_code": null, "measurement_unit_qualifier_code": null}},
-          {"type": "measure_condition", "id": "c", "attributes": {"condition_code": "B", "action_code": "26",
-            "document_code": "Y053", "condition_duty_amount": null}},
-          {"type": "geographical_area", "id": "1011",
-            "relationships": {"children_geographical_areas": {"data": [{"id": "US"}, {"id": "NO"}]}}}
-        ]}"""
+    private fun resource(name: String) = checkNotNull(javaClass.getResource("/record/$name")).readText()
+
+    @BeforeEach
+    fun `an older recording is there`() {
+        folder.resolve("tariff").createDirectories()
+        saved.writeText("the old file")
+        sources.writeText("the old sources")
+    }
 
     private fun record(answer: String): Int {
         val tools = Path.of(System.getProperty("docket.root"), "tools")
         listOf("record-tariff.sh", "keep.jq").forEach { name ->
             tools.resolve(name).copyTo(folder.resolve("tools").createDirectories().resolve(name), overwrite = true)
         }
-        val curl = folder.resolve("bin").createDirectories().resolve("curl").apply { writeText(CURL) }
-        curl.toFile().setExecutable(true)
+        val programs = folder.resolve("bin").createDirectories()
+        mapOf("curl" to CURL, "date" to DATE).forEach { (name, text) ->
+            programs.resolve(name).apply { writeText(text) }.toFile().setExecutable(true)
+        }
         val process = ProcessBuilder("/bin/bash", folder.resolve("tools/record-tariff.sh").toString(), CODE)
-        process.environment()["PATH"] = "${curl.parent}:${System.getenv("PATH")}"
+        process.environment()["PATH"] = "$programs:${System.getenv("PATH")}"
         process.environment()["ANSWER"] = folder.resolve("answer.json").apply { writeText(answer) }.toString()
         return process.redirectErrorStream(true).redirectOutput(folder.resolve("log").toFile()).start().waitFor()
     }
 
+    private fun nothingChanged() {
+        saved.readText() shouldBe "the old file"
+        sources.readText() shouldBe "the old sources"
+    }
+
     @Test
-    fun `a good answer becomes a file and a row in the sources`() {
-        record(good.replace("""[{"id": "c"}]""", "[]")) shouldBe 0
-        val entry = TariffReader(folder.resolve("tariff")).find(CommodityCode(CODE)).shouldNotBeNull()
-        val duty = entry.measures.single().shouldBeInstanceOf<Measure.BaseDuty>()
-        duty.duty shouldBe DutyAmount.Percent(Rate(60_000))
-        duty.info.area.members.map { it.country } shouldBe listOf("NO", "US")
-        sources.readText() shouldContain "| $CODE | tubes |"
-        sources.readText() shouldContain entry.source.sha256
+    fun `a good answer becomes a file with every value, and a row in the sources`() {
+        record(good) shouldBe 0
+        val hash = HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(good.toByteArray()))
+        val expected = resource("saved.json").replace("HASH OF THE ANSWER", hash)
+        Json.parseToJsonElement(saved.readText()) shouldBe Json.parseToJsonElement(expected)
+        val address = "https://www.trade-tariff.service.gov.uk/api/v2/commodities/$CODE"
+        sources.readText() shouldContain "| $CODE | invented tubes | <$address> | 2026-12-26 | `$hash` |"
+    }
+
+    @Test
+    fun `the reader understands what the script writes`() {
+        record(good) shouldBe 0
+        val (duty, control) = TariffReader(saved.parent).find(CommodityCode(CODE)).shouldNotBeNull().measures
+        duty.shouldBeInstanceOf<Measure.Unknown>().why shouldContain "2500"
+        control.shouldBeInstanceOf<Measure.Control>().groups.single().code shouldBe "C"
     }
 
     @Test
     fun `an answer that is not complete changes nothing`() {
-        folder.resolve("tariff").createDirectories()
         val wrong = mapOf(
             "empty" to "",
             "about another code" to good.replace("\"$CODE\"", "\"1234567891\""),
-            "an area without a country" to good.replace("""[{"id": "US"}, {"id": "NO"}]""", "[]"),
-            "no unit in a duty" to good.replace(""""measurement_unit_code": null, """, ""),
-            "no amount in a condition" to good.replace(""", "condition_duty_amount": null""", ""),
-            "no text of the duty" to good.replace(""""base": "6.00 %"""", ""),
+            "an area without a country" to good.replace("""[{"id": "US"}, {"id": "FR"}, {"id": "NO"}]""", "[]"),
+            "no unit in a duty" to good.replace(""""measurement_unit_code": "DTN",""", ""),
+            "no amount in a condition" to good.replace(""", "condition_duty_amount": 5.5""", ""),
+            "no text of a duty" to good.replace(""""base": """"", ""),
+            "a type without a series" to good.replace("""series_id": "B"""", """series_id": null"""),
+            "a day with another time" to good.replace("T23:59:59.000Z", "T12:00:00.000Z"),
+            "an additional code without its record" to good.replace(""""data": {"id": "a"}""", """"other": 1"""),
+            "a condition that is not there" to good.replace(""""id": "c3",""", """"id": "c4","""),
+            "no word on whether it is declarable" to good.replace(""""declarable": true""", """"declarable": null"""),
             "a heading that says it is declarable" to good.replace(""""type": "commodity"""", """"type": "heading""""),
+            "a code that ends" to good.replace("""validity_end_date": null""", """validity_end_date": "2027-01-31""""),
         )
         wrong.forEach { (what, answer) ->
             withClue(what) {
                 answer shouldNotBe good
-                saved.writeText("the old file")
-                sources.writeText("the old sources")
                 record(answer) shouldNotBe 0
-                saved.readText() shouldBe "the old file"
-                sources.readText() shouldBe "the old sources"
+                nothingChanged()
             }
         }
     }
 
     @Test
-    fun `another file that is broken stops the recording before anything changes`() {
-        folder.resolve("tariff").createDirectories().resolve("1111111111.json").writeText("")
-        saved.writeText("the old file")
-        sources.writeText("the old sources")
+    fun `another file that is empty or cannot be read stops the recording before anything changes`() {
+        val other = folder.resolve("tariff/1111111111.json").apply { writeText("") }
         record(good) shouldNotBe 0
-        saved.readText() shouldBe "the old file"
-        sources.readText() shouldBe "the old sources"
+        nothingChanged()
+        other.writeText("""{"code":"1111111111"}""")
+        other.toFile().setReadable(false)
+        record(good) shouldNotBe 0
+        nothingChanged()
     }
 }

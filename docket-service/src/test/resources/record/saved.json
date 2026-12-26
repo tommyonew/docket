@@ -1,0 +1,48 @@
+{
+  "source": {
+    "url": "https://www.trade-tariff.service.gov.uk/api/v2/commodities/1234567890",
+    "fetchedOn": "2026-12-26",
+    "sha256": "HASH OF THE ANSWER"
+  },
+  "code": "1234567890",
+  "type": "commodity",
+  "declarable": true,
+  "description": "invented tubes",
+  "areas": {"1011": ["FR", "NO", "US"], "1013": ["NO"]},
+  "measures": [
+    {
+      "id": 7,
+      "typeId": "103",
+      "series": "C",
+      "description": "invented duty",
+      "area": "1011",
+      "excluded": ["FR", "1013"],
+      "from": "2021-01-01",
+      "until": "2027-01-31",
+      "additionalCode": {"code": "2500", "description": "invented code"},
+      "duty": "8.50 % + 100.00 GBP / 100 kg",
+      "components": [
+        {"expression": "01", "amount": "8.5", "money": null, "unit": null, "qualifier": null},
+        {"expression": "04", "amount": "100.0", "money": "GBP", "unit": "DTN", "qualifier": "E"}
+      ],
+      "conditions": [
+        {"code": "B", "action": "27", "document": "C990", "amount": "5.5"},
+        {"code": "B", "action": "07", "document": null, "amount": null}
+      ]
+    },
+    {
+      "id": -8,
+      "typeId": "724",
+      "series": "B",
+      "description": "invented control",
+      "area": "US",
+      "excluded": [],
+      "from": "2024-02-01",
+      "until": null,
+      "additionalCode": null,
+      "duty": "",
+      "components": [],
+      "conditions": [{"code": "C", "action": "26", "document": "Y053", "amount": null}]
+    }
+  ]
+}

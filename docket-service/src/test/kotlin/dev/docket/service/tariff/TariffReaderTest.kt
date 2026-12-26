@@ -27,7 +27,7 @@ class TariffReaderTest {
     @TempDir
     private lateinit var folder: Path
 
-    private fun whyUnknown(measure: String): String = folder.read(measure).shouldBeInstanceOf<Measure.Unknown>().why
+    private fun whyUnknown(measure: Invented): String = folder.read(measure).shouldBeInstanceOf<Measure.Unknown>().why
 
     private fun refusal(block: () -> Unit): String = shouldThrow<IllegalArgumentException>(block).message.orEmpty()
 
@@ -71,7 +71,7 @@ class TariffReaderTest {
 
     @Test
     fun `type 103 with one percentage is a base duty in percent`() {
-        val duty = folder.read(measure("103", components = listOf(percent("6.5"))))
+        val duty = folder.read(Invented("103", components = listOf(percent("6.5"))))
             .shouldBeInstanceOf<Measure.BaseDuty>()
         duty.duty shouldBe Percent(Rate(65_000))
         duty.info.id shouldBe 1
@@ -91,58 +91,58 @@ class TariffReaderTest {
             listOf(component(expression = "04")),
             listOf(percent("6.0"), component(expression = "04", money = "GBP", unit = "DTN")),
         ).forEach { components ->
-            folder.read(measure("103", duty = text, components = components))
+            folder.read(Invented("103", duty = text, components = components))
                 .shouldBeInstanceOf<Measure.BaseDuty>().duty shouldBe Other(text)
         }
     }
 
     @Test
     fun `a rate may have four decimals but not five`() {
-        folder.read(measure("103", components = listOf(percent("6.0001"))))
+        folder.read(Invented("103", components = listOf(percent("6.0001"))))
             .shouldBeInstanceOf<Measure.BaseDuty>().duty shouldBe Percent(Rate(60_001))
-        refusal { folder.read(measure("103", components = listOf(percent("6.00001")))) } shouldContain "6.00001"
+        refusal { folder.read(Invented("103", components = listOf(percent("6.00001")))) } shouldContain "6.00001"
     }
 
     @Test
     fun `a base duty with a condition or an additional code is unknown`() {
-        whyUnknown(measure("103", conditions = listOf(condition("B", "27", "C990")))) shouldContain "condition"
-        whyUnknown(measure("103", additionalCode = "2500")) shouldContain "2500"
+        whyUnknown(Invented("103", conditions = listOf(condition("B", "27", "C990")))) shouldContain "condition"
+        whyUnknown(Invented("103", additionalCode = "2500")) shouldContain "2500"
     }
 
     @Test
     fun `an area is its members, and a country is its own`() {
-        folder.read(measure("103", area = "1011")).info.area shouldBe Area("1011", setOf(NORWAY, US), emptySet())
-        folder.read(measure("103", area = "US")).info.area shouldBe Area("US", setOf(US), emptySet())
+        folder.read(Invented("103", area = "1011")).info.area shouldBe Area("1011", setOf(NORWAY, US), emptySet())
+        folder.read(Invented("103", area = "US")).info.area shouldBe Area("US", setOf(US), emptySet())
     }
 
     @Test
     fun `a country or an area can be excluded`() {
-        folder.read(measure("103", area = "1011", excluded = listOf("US"))).info.area.excluded shouldBe setOf(US)
-        folder.read(measure("103", area = "1011", excluded = listOf("1013"))).info.area.excluded shouldBe setOf(NORWAY)
+        folder.read(Invented("103", area = "1011", excluded = listOf("US"))).info.area.excluded shouldBe setOf(US)
+        folder.read(Invented("103", area = "1011", excluded = listOf("1013"))).info.area.excluded shouldBe setOf(NORWAY)
     }
 
     @Test
     fun `an area that the file does not explain is refused`() {
-        refusal { folder.read(measure("103", area = "9999")) } shouldContain "9999"
-        refusal { folder.read(measure("103", area = "1011", excluded = listOf("9999"))) } shouldContain "9999"
+        refusal { folder.read(Invented("103", area = "9999")) } shouldContain "9999"
+        refusal { folder.read(Invented("103", area = "1011", excluded = listOf("9999"))) } shouldContain "9999"
     }
 
     /** Without its countries the area covers nobody, and a control would be lost in silence. */
     @Test
     fun `an area without a country is refused`() {
-        refusal { folder.read(measure("724", series = "B", area = "1500")) } shouldContain "1500"
-        refusal { folder.read(measure("103", area = "1011", excluded = listOf("1500"))) } shouldContain "1500"
+        refusal { folder.read(Invented("724", series = "B", area = "1500")) } shouldContain "1500"
+        refusal { folder.read(Invented("103", area = "1011", excluded = listOf("1500"))) } shouldContain "1500"
     }
 
     @Test
     fun `type 305 is VAT, with or without an additional code`() {
-        val standard = folder.read(measure("305", "P", components = listOf(percent("20.0"))))
+        val standard = folder.read(Invented("305", "P", components = listOf(percent("20.0"))))
             .shouldBeInstanceOf<Measure.Vat>()
         standard.rate shouldBe Rate(200_000)
         standard.additionalCode shouldBe null
         standard.info.description shouldBe "measure 305"
 
-        val zero = folder.read(measure("305", "P", additionalCode = "VATZ", components = listOf(percent("0.0"))))
+        val zero = folder.read(Invented("305", "P", additionalCode = "VATZ", components = listOf(percent("0.0"))))
             .shouldBeInstanceOf<Measure.Vat>()
         zero.rate shouldBe Rate(0)
         zero.additionalCode shouldBe "VATZ"
@@ -152,24 +152,27 @@ class TariffReaderTest {
     @Test
     fun `VAT that is not a percentage or has a condition is unknown`() {
         val byWeight = listOf(component(money = "GBP", unit = "DTN"))
-        whyUnknown(measure("305", "P", duty = "5 GBP", components = byWeight)) shouldContain "5 GBP"
-        whyUnknown(measure("305", "P", conditions = listOf(condition("B", "27", "C990")))) shouldContain "condition"
+        whyUnknown(Invented("305", "P", duty = "5 GBP", components = byWeight)) shouldContain "5 GBP"
+        whyUnknown(Invented("305", "P", conditions = listOf(condition("B", "27", "C990")))) shouldContain "condition"
     }
 
     @Test
     fun `suspensions, preferences and quotas are reliefs, whatever they ask for`() {
         listOf("117", "119", "142", "143").forEach { typeId ->
             val conditions = listOf(condition("B", "27", "C990"), condition("B", "07"))
-            folder.read(measure(typeId, "C", "US", additionalCode = "2500", conditions = conditions))
+            folder.read(Invented(typeId, "C", "US", additionalCode = "2500", conditions = conditions))
                 .shouldBeInstanceOf<Measure.Relief>().duty shouldBe Percent(Rate(60_000))
         }
     }
 
     @Test
     fun `everything else is unknown`() {
-        whyUnknown(measure("552")) shouldBe "no rule for type 552"
-        whyUnknown(measure("122")) shouldBe "no rule for type 122"
-        whyUnknown(measure("277", series = "A", components = emptyList())) shouldBe "no rule for type 277"
+        whyUnknown(Invented("552")) shouldBe "no rule for type 552"
+        whyUnknown(Invented("122")) shouldBe "no rule for type 122"
+        // A document that opens an import control does not make another measure a control.
+        val dumping = Invented("552", conditions = listOf(condition("B", "26", "D008")))
+        whyUnknown(dumping) shouldBe "no rule for type 552"
+        whyUnknown(Invented("277", series = "A", components = emptyList())) shouldBe "no rule for type 277"
     }
 
     @Test

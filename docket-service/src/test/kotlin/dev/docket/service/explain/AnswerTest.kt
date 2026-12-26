@@ -122,15 +122,19 @@ class AnswerTest {
 
     @Test
     fun `goods without documents or reliefs have no line about them`() {
-        val text = textOf(answer("6113000000"))
+        val text = textOf(answer("7612100000", "origin" to "GG"))
+        text shouldContain "Duty and VAT together                  £200.00"
         text shouldNotContain "Documents named"
         text shouldNotContain "Not claimed"
     }
 
     @Test
-    fun `pennies are read exactly, and half a penny is not understood`() {
+    fun `pennies are read exactly, and what is not clearly an amount is not understood`() {
         textOf(answer("6113001000", "value" to "1234.56")) shouldContain "Goods worth £1,234.56 from US"
-        listOf("8000.005", "0.005", "8,000", "", "-1", "0", "99999999999999999999").forEach { value ->
+        val half = listOf("8000.005", "0.005")
+        val unclear = listOf("8.000", "8,000", "8.0", "8000.", ".50", "1e3", "1e400000000", "")
+        val impossible = listOf("-1", "0", "10000001", "99999999999999999999")
+        (half + unclear + impossible).forEach { value ->
             answer("6113001000", "value" to value).shouldBeInstanceOf<Answer.NotUnderstood>()
         }
     }
@@ -143,10 +147,11 @@ class AnswerTest {
         whyNot(answer("7612100000", "docs" to "Y053,y956")) shouldContain "y956"
         whyNot(answer("7612100000", "value" to "much")) shouldContain "much"
         whyNot(answer("7612100000", "on" to "today")) shouldContain "today"
+        whyNot(answer("7612100000", "on" to "")) shouldContain "is not a day"
         whyNot(answer(emptyList(), tariff)) shouldContain "10 digits"
     }
 
-    /** The shell and Gradle split 8 000 into two words, and 8 pounds would be a wrong answer. */
+    /** Gradle splits a quoted 8 000 into two words, and 8 pounds would be a wrong answer. */
     @Test
     fun `a word that is not understood is never left out`() {
         val words = listOf("code=6113001000", "origin=US", "value=8", "docs=", "on=2026-12-26")
