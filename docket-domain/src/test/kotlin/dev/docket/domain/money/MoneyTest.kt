@@ -45,6 +45,11 @@ class MoneyTest {
     }
 
     @Test
+    fun `refuses a product that is too large for a Long`() {
+        shouldThrow<ArithmeticException> { Pence(1_000_000_000) * Rate(18_446_744_074) }
+    }
+
+    @Test
     fun `the split gives 14, 29 and 57`() {
         Pence(100).splitBy(listOf(Pence(1), Pence(2), Pence(4))) shouldBe listOf(Pence(14), Pence(29), Pence(57))
     }
@@ -59,6 +64,12 @@ class MoneyTest {
     fun `splits the largest amount`() {
         val weights = listOf(Pence(999_999_999), Pence(1))
         Pence(1_000_000_000).splitBy(weights) shouldBe listOf(Pence(999_999_999), Pence(1))
+    }
+
+    @Test
+    fun `a weight of 0 gets nothing`() {
+        val weights = listOf(Pence(0), Pence(1), Pence(1), Pence(1))
+        Pence(100).splitBy(weights) shouldBe listOf(Pence(0), Pence(34), Pence(33), Pence(33))
     }
 
     @Test
