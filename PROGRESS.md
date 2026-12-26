@@ -1,6 +1,6 @@
 # Progress
-Now: S03
-Waiting for Tommy: nothing
+Now: S03, blocked
+Waiting for Tommy: a fifth review of S03, which is built on `slice/S03` and not merged. The fourth one found that a VAT value over the limit was not named when the VAT rate was unclear, and five faults that no test noticed. All of that is fixed, but no reviewer has seen it.
 
 | Slice | Date | Commit | Decisions |
 | --- | --- | --- | --- |

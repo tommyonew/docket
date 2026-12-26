@@ -4,7 +4,7 @@ Docket is a small customs filing service in Kotlin and Spring Boot. It takes an 
 
 **Docket files nothing with a real authority.** The customs office is a fake one, made for this project. Invoices, companies and people are invented.
 
-**This is in progress.** So far there are the build with its quality gates, and money in whole pence with its rounding and its split. The duty rules, the database, the gRPC API and the fake office come next, slice by slice.
+**This is in progress.** So far there are the build with its quality gates, money in whole pence, and the duty rules with an invented tariff for the tests. The real tariff files, the database, the gRPC API and the fake office come next, slice by slice.
 
 [PROGRESS.md](PROGRESS.md) says where the work stands.
 
