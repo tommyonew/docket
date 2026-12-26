@@ -1,7 +1,9 @@
 package dev.docket.service.explain
 
+import dev.docket.domain.tariff.CommodityCode
 import dev.docket.service.tariff.TariffReader
 import io.kotest.matchers.collections.shouldContainExactly
+import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.string.shouldContain
 import io.kotest.matchers.string.shouldNotContain
@@ -49,6 +51,24 @@ class AnswerTest {
             Tariff: https://www.trade-tariff.service.gov.uk/api/v2/commodities/7612100000, fetched on 2026-12-26
             Contains public sector information licensed under the Open Government Licence v3.0.
         """.trimIndent()
+    }
+
+    @Test
+    fun `the day that was asked and the day of the file are two different days`() {
+        val text = textOf(answer("6113001000", "on" to "2026-12-30"))
+        text shouldContain "from US, on 2026-12-30"
+        text shouldContain "6113001000, fetched on 2026-12-26"
+    }
+
+    @Test
+    fun `rates that count twice are said with their number`() {
+        val entry = tariff.find(CommodityCode("6113001000")).shouldNotBeNull()
+        val twice = entry.copy(measures = entry.measures + entry.measures)
+        val words = listOf("code=6113001000", "origin=US", "value=1000", "on=2026-12-26")
+        reasonsIn(answer(words, { twice })).shouldContainExactly(
+            "- 2 base duties count for this origin and day, but it must be exactly one.",
+            "- 2 standard VAT rates count for this origin and day, but it must be exactly one.",
+        )
     }
 
     @Test
@@ -131,6 +151,7 @@ class AnswerTest {
     @Test
     fun `pennies are read exactly, and what is not clearly an amount is not understood`() {
         textOf(answer("6113001000", "value" to "1234.56")) shouldContain "Goods worth £1,234.56 from US"
+        textOf(answer("6113001000", "value" to "10000000")) shouldContain "Goods worth £10,000,000.00 from US"
         val half = listOf("8000.005", "0.005")
         val unclear = listOf("8.000", "8,000", "8.0", "8000.", ".50", "1e3", "1e400000000", "")
         val impossible = listOf("-1", "0", "10000001", "99999999999999999999")

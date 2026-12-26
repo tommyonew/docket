@@ -7,7 +7,7 @@
   "code": "1234567890",
   "type": "commodity",
   "declarable": true,
-  "description": "invented tubes",
+  "description": "invented | tubes",
   "areas": {"1011": ["FR", "NO", "US"], "1013": ["NO"]},
   "measures": [
     {

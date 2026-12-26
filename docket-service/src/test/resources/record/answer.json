@@ -3,7 +3,7 @@
     "type": "commodity",
     "attributes": {
       "goods_nomenclature_item_id": "1234567890",
-      "description_plain": "invented tubes",
+      "description_plain": "invented | tubes",
       "declarable": true,
       "validity_end_date": null
     },

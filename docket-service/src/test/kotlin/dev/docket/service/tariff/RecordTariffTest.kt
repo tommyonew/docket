@@ -20,10 +20,12 @@ import kotlin.io.path.createDirectories
 import kotlin.io.path.readText
 import kotlin.io.path.writeText
 
-/** It copies the invented answer to the file that the script asks for. */
+private const val ADDRESS = "https://www.trade-tariff.service.gov.uk/api/v2/commodities/$CODE"
+
+/** It copies the invented answer to the file that the script asks for, when the script asks for the right address. */
 private const val CURL = """#!/bin/bash
 while [[ "${'$'}1" != --output ]]; do shift; done
-cp "${'$'}ANSWER" "${'$'}2"
+cp "${'$'}ANSWER" "${'$'}2" && [[ "${'$'}3" == "$ADDRESS" ]]
 """
 
 private const val DATE = """#!/bin/bash
@@ -74,8 +76,23 @@ class RecordTariffTest {
         val hash = HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(good.toByteArray()))
         val expected = resource("saved.json").replace("HASH OF THE ANSWER", hash)
         Json.parseToJsonElement(saved.readText()) shouldBe Json.parseToJsonElement(expected)
-        val address = "https://www.trade-tariff.service.gov.uk/api/v2/commodities/$CODE"
-        sources.readText() shouldContain "| $CODE | invented tubes | <$address> | 2026-12-26 | `$hash` |"
+        sources.readText() shouldContain "| $CODE | invented \\| tubes | <$ADDRESS> | 2026-12-26 | `$hash` |"
+    }
+
+    @Test
+    fun `the sources keep the rows of the other files`() {
+        val source = """{"url":"invented","fetchedOn":"2026-12-24","sha256":"abc"}"""
+        val other = """{"code":"1111111111","description":"x","source":$source}"""
+        folder.resolve("tariff/1111111111.json").writeText(other)
+        record(good) shouldBe 0
+        sources.readText().lines().filter { it.startsWith("| 1") }.map { it.take(12) } shouldBe
+            listOf("| 1111111111", "| $CODE")
+    }
+
+    @Test
+    fun `an empty answer is named`() {
+        record("") shouldNotBe 0
+        folder.resolve("log").readText() shouldContain "the answer is empty"
     }
 
     @Test
@@ -97,7 +114,7 @@ class RecordTariffTest {
             "no text of a duty" to good.replace(""""base": """"", ""),
             "a type without a series" to good.replace("""series_id": "B"""", """series_id": null"""),
             "a day with another time" to good.replace("T23:59:59.000Z", "T12:00:00.000Z"),
-            "an additional code without its record" to good.replace(""""data": {"id": "a"}""", """"other": 1"""),
+            "an additional code without its data" to good.replace(""""data": {"id": "a"}""", """"other": 1"""),
             "a condition that is not there" to good.replace(""""id": "c3",""", """"id": "c4","""),
             "no word on whether it is declarable" to good.replace(""""declarable": true""", """"declarable": null"""),
             "a heading that says it is declarable" to good.replace(""""type": "commodity"""", """"type": "heading""""),

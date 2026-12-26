@@ -29,7 +29,8 @@ tasks.register<JavaExec>("explain") {
 }
 
 tasks.test {
-    // Some tests read the saved tariff files or run the script that saves them, so a change there runs them again.
+    // Some tests read the saved tariff files, or run make and the script, so a change there runs them again.
     systemProperty("docket.root", rootDir.path)
-    inputs.files(fileTree(rootDir) { include("tariff/**", "tools/**") }).withPathSensitivity(PathSensitivity.RELATIVE)
+    inputs.files(fileTree(rootDir) { include("tariff/**", "tools/**", "Makefile") })
+        .withPathSensitivity(PathSensitivity.RELATIVE)
 }

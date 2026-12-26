@@ -38,7 +38,7 @@ internal data class Invented(
     private val additional = additionalCode?.let { """{"code":"$it","description":"text of $it"}""" }
 
     override fun toString() = """{"id":1,"typeId":"$typeId","series":"$series","description":"measure $typeId",
-        "area":"$area","excluded":[${excluded.joinToString { json(it) }}],"from":"2021-01-01","until":"2026-12-31",
+        "area":"$area","excluded":[${excluded.joinToString { json(it) }}],"from":"2021-02-03","until":"2026-12-31",
         "additionalCode":$additional,"duty":"$duty","components":$components,"conditions":$conditions}"""
 }
 

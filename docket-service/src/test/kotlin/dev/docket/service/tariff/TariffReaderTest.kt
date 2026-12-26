@@ -76,7 +76,7 @@ class TariffReaderTest {
         duty.duty shouldBe Percent(Rate(65_000))
         duty.info.id shouldBe 1
         duty.info.description shouldBe "measure 103"
-        duty.info.from shouldBe LocalDate.of(2021, 1, 1)
+        duty.info.from shouldBe LocalDate.of(2021, 2, 3)
         duty.info.until shouldBe LocalDate.of(2026, 12, 31)
     }
 

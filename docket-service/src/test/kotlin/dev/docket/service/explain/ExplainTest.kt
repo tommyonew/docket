@@ -4,8 +4,10 @@ import io.kotest.matchers.shouldBe
 import io.kotest.matchers.string.shouldContain
 import io.kotest.matchers.string.shouldNotContain
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.io.TempDir
 import java.io.File
 import java.nio.file.Path
+import kotlin.io.path.writeText
 
 private const val PROGRAM = "dev.docket.service.explain.ExplainKt"
 
@@ -14,6 +16,9 @@ private val INDONESIA = listOf("-Duser.language=in", "-Duser.country=ID")
 
 /** Runs the program in a process of its own, and asks make how it would call the program. */
 class ExplainTest {
+    @TempDir
+    private lateinit var programs: Path
+
     private class Run(val exit: Int, val output: String, val errors: String)
 
     private fun explain(vararg words: String): Run {
@@ -44,12 +49,14 @@ class ExplainTest {
         run.errors shouldContain "Example: make explain CODE=7612100000"
     }
 
-    /** With --dry-run make shows its command and does not start Gradle. */
+    /** With --dry-run make shows its command and does not start Gradle. Its day comes from a date of this test. */
     private fun make(vararg words: String): Run {
+        val date = programs.resolve("date").apply { writeText("#!/bin/bash\n[[ \"$*\" == +%F ]] && echo 2031-02-03\n") }
+        date.toFile().setExecutable(true)
         val process = ProcessBuilder(listOf("make", "--dry-run", "explain") + words)
-            .directory(File(System.getProperty("docket.root"))).redirectErrorStream(true).start()
-        val output = process.inputStream.bufferedReader().readText()
-        return Run(process.waitFor(), output, "")
+            .directory(File(System.getProperty("docket.root"))).redirectErrorStream(true)
+        process.environment()["PATH"] = "$programs:${System.getenv("PATH")}"
+        return process.start().let { Run(it.waitFor(), it.inputStream.bufferedReader().readText(), "") }
     }
 
     @Test
@@ -59,12 +66,27 @@ class ExplainTest {
         run.output shouldContain "'code=7612100000 origin=US value=8000 docs=Y053,Y956 on=2026-12-26'"
     }
 
+    @Test
+    fun `without a day make asks for today`() {
+        make("CODE=7612100000", "ORIGIN=US", "VALUE=8000").output shouldContain
+            "'code=7612100000 origin=US value=8000 docs= on=2031-02-03'"
+    }
+
+    /** For make $1 is a variable without a value, and 500 pounds would be a wrong answer. */
+    @Test
+    fun `make does not change a value with a dollar sign`() {
+        make("CODE=7612100000", "ORIGIN=US", "VALUE=$1500").output shouldContain "value=$1500 "
+        make("CODE=7612100000", "ORIGIN=US", "VALUE=1500$").output shouldContain "value=1500$ "
+    }
+
     /** The shell gives 8 000 to make as VALUE=8 and a second target 000. */
     @Test
-    fun `make does not start the program when a value has a space`() {
-        val run = make("CODE=7612100000", "ORIGIN=US", "VALUE=8", "000", "DOCS=Y926")
-        run.exit shouldBe 2
-        run.output shouldContain "000"
-        run.output shouldNotContain "gradlew"
+    fun `make does not start the program when it cannot pass a word on`() {
+        listOf("000", "TRANSPORT=500", "value=9").forEach { word ->
+            val run = make("CODE=7612100000", "ORIGIN=US", "VALUE=8", word, "DOCS=Y926")
+            run.exit shouldBe 2
+            run.output shouldContain word.substringBefore('=')
+            run.output shouldNotContain "gradlew"
+        }
     }
 }
