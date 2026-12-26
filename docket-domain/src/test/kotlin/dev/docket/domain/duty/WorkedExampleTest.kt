@@ -66,6 +66,12 @@ class WorkedExampleTest {
     }
 
     @Test
+    fun `the assessment names its own day, not the day of the tariff file`() {
+        assessment().on shouldBe DAY
+        assessment().lines[0].source.fetchedOn shouldBe DAY.minusDays(3)
+    }
+
+    @Test
     fun `duty, VAT and total add up over the lines`() {
         val assessment = assessment()
         assessment.on shouldBe DAY

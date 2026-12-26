@@ -172,6 +172,14 @@ class AssessTest {
     }
 
     @Test
+    fun `D7 a relief that is not a percentage is no reason, because nobody claims it`() {
+        val byWeight = Measure.Relief(info("117", "Quota for poultry"), DutyAmount.Other("46.00 GBP / 100 kg"))
+        val line = lineOf(assessOneLine(baseDuty(120_000), vat(200_000), byWeight))
+        line.duty shouldBe Pence(1_200)
+        line.reliefsNotClaimed shouldBe listOf("Quota for poultry")
+    }
+
+    @Test
     fun `D7 a relief is listed on its own line only`() {
         val relief = Measure.Relief(info("117", "Suspension for ships"), DutyAmount.Percent(Rate(0)))
         val withRelief = entry(CODE_A, baseDuty(60_000), vat(200_000), relief)
@@ -199,20 +207,25 @@ class AssessTest {
         val nowhere = CommodityCode("3333333333")
         val heading = CommodityCode("4444444444")
         val messy = CommodityCode("5555555555")
+        val odd = CommodityCode("6666666666")
+        val byWeight = Measure.BaseDuty(info("103"), DutyAmount.Other("5 GBP / kg"))
         val tariff = tariff(
             exampleB,
             entry(heading, declarable = false),
             entry(messy, vat(200_000), vat(50_000), control(setOf(Y053))),
+            entry(odd, byWeight, vat(200_000), Measure.Unknown(info("552"), "no rule for type 552")),
         )
-        val codes = listOf(CODE_B, nowhere, heading, messy)
+        val codes = listOf(CODE_B, nowhere, heading, messy, odd)
         val approvals = codes.withIndex().associate { (index, code) -> index + 1 to approval(code) }
-        val invoice = invoice(line(1, 100), line(2, 100), line(3, 100), line(4, 100))
+        val invoice = invoice(line(1, 100), line(2, 100), line(3, 100), line(4, 100), line(5, 100))
         reasonsOf(assess(invoice, approvals, tariff, DAY)) shouldBe listOf(
             CodeNotFound(2),
             NotDeclarable(3),
             NoSingleBaseDuty(4, 0),
             NoSingleVat(4, 2),
             DocumentMissing(4, "measure 724", setOf(Y053)),
+            DutyNotInPercent(5, "5 GBP / kg"),
+            UnknownMeasure(5, "552", "measure 552"),
         )
     }
 
