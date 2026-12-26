@@ -1,6 +1,6 @@
 # Progress
-Now: S03
-Waiting for Tommy: what `assess` answers when an amount passes 10 million pounds. It can be a customs value, a VAT value, or the duty and VAT of all lines together. S03 is built on `slice/S03` without that case: there it still ends in an exception, and only after all other reasons are solved.
+Now: S03, blocked
+Waiting for Tommy: two decisions about S03, which is built on `slice/S03` and not merged.<br>1. What `assess` answers when an amount passes 10 million pounds. It can be a customs value, a VAT value, or the duty and VAT of all lines together. Today it ends in an exception, and only after all other reasons are solved.<br>2. A fourth review. Three rounds did not pass. None found wrong behaviour, each found faults that the tests let through. The gaps of the third round are closed, but no reviewer has seen that.
 
 | Slice | Date | Commit | Decisions |
 | --- | --- | --- | --- |
