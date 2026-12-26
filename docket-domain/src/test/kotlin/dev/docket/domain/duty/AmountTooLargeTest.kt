@@ -3,6 +3,7 @@ package dev.docket.domain.duty
 import dev.docket.domain.duty.Reason.AmountTooLarge
 import dev.docket.domain.duty.Reason.CodeNotFound
 import dev.docket.domain.duty.Reason.DocumentMissing
+import dev.docket.domain.duty.Reason.DutyNotInPercent
 import dev.docket.domain.duty.Reason.NoSingleBaseDuty
 import dev.docket.domain.duty.Reason.NoSingleVat
 import dev.docket.domain.money.Pence
@@ -125,6 +126,28 @@ class AmountTooLargeTest {
     fun `D9 every line that is too large is named`() {
         val invoice = invoice(line(1, 500_000_000), line(2, 500_000_000), transport = LIMIT)
         reasonsOf(assess(invoice, 100_000, 0)) shouldBe listOf(vatValue, vatValue.copy(line = 2))
+    }
+
+    /** One line with code B, and only these measures in the tariff. */
+    private fun reasonsWith(invoice: Invoice, vararg measures: Measure): List<Reason> =
+        reasonsOf(assess(invoice, mapOf(1 to approval(CODE_B)), tariff(entry(CODE_B, *measures)), DAY))
+
+    @Test
+    fun `D9 a customs value needs no rate to be too large`() {
+        val invoice = invoice(line(1, LIMIT), transport = 1)
+        reasonsWith(invoice, vat(200_000)) shouldBe listOf(NoSingleBaseDuty(1, 0), customsValue)
+        reasonsWith(invoice, dutyByWeight(), vat(200_000)) shouldBe
+            listOf(DutyNotInPercent(1, "5 GBP / kg"), customsValue)
+        reasonsWith(invoice, baseDuty(120_000)) shouldBe listOf(NoSingleVat(1, 0), customsValue)
+    }
+
+    /** Goods and costs pass the limit together, so a duty of 0% in place of the unknown one would show here. */
+    @Test
+    fun `a VAT value is not checked before its duty is known`() {
+        val invoice = invoice(line(1, 900_000_000), costs = 200_000_000)
+        reasonsWith(invoice, vat(200_000)) shouldBe listOf(NoSingleBaseDuty(1, 0))
+        reasonsWith(invoice, baseDuty(120_000), baseDuty(0), vat(200_000)) shouldBe listOf(NoSingleBaseDuty(1, 2))
+        reasonsWith(invoice, dutyByWeight(), vat(200_000)) shouldBe listOf(DutyNotInPercent(1, "5 GBP / kg"))
     }
 
     /** Each pair of rates holds one that would pass a limit, in both orders. */

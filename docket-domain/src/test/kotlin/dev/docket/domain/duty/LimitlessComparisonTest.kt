@@ -1,7 +1,9 @@
 package dev.docket.domain.duty
 
 import dev.docket.domain.duty.Reason.AmountTooLarge
+import dev.docket.domain.duty.Reason.NoSingleBaseDuty
 import dev.docket.domain.duty.Reason.NoSingleVat
+import dev.docket.domain.tariff.CommodityCode
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.types.shouldBeInstanceOf
 import io.kotest.property.Arb
@@ -14,24 +16,29 @@ import java.math.BigInteger
 
 private val LIMIT = 1_000_000_000.toBigInteger()
 
+/** Line 1 has both rates, line 2 has no VAT rate, line 3 has no duty rate, and so on. */
+private val CODES = listOf(CODE_B, CODE_A, CommodityCode("3333333333"))
+
 /** Compares `assess` with a calculation in [BigInteger], which has no limit and stops nowhere. */
 class LimitlessComparisonTest {
-    /** What one line comes to. Every second line has code A, which has no VAT rate. */
+    /** What one line comes to, with the rates that its code has. */
     private class Expected(line: Int, customsValue: BigInteger, costs: BigInteger, duty: Long, vat: Long) {
         private val dutyAmount = customsValue.percent(duty)
         private val vatValue = customsValue + dutyAmount + costs
-        private val hasVat = line % 2 == 1
+        private val hasVat = line % 3 != 2
+        private val hasDuty = line % 3 != 0
         private val customsFits = customsValue <= LIMIT
 
         val owed: BigInteger = when {
-            !customsFits -> BigInteger.ZERO
+            !customsFits || !hasDuty -> BigInteger.ZERO
             hasVat && vatValue <= LIMIT -> dutyAmount + vatValue.percent(vat)
             else -> dutyAmount
         }
         val reasons: List<Reason> = listOfNotNull(
+            NoSingleBaseDuty(line, 0).takeIf { !hasDuty },
             NoSingleVat(line, 0).takeIf { !hasVat },
             AmountTooLarge(line, "Customs value").takeIf { !customsFits },
-            AmountTooLarge(line, "VAT value").takeIf { customsFits && vatValue > LIMIT },
+            AmountTooLarge(line, "VAT value").takeIf { customsFits && hasDuty && vatValue > LIMIT },
         )
     }
 
@@ -46,8 +53,13 @@ class LimitlessComparisonTest {
             val costs = third / count
             val lines = (1..count).map { line(it, value) }
             val invoice = invoice(*lines.toTypedArray(), transport = transport * count, costs = costs * count)
-            val approvals = lines.associate { it.number to approval(if (it.number % 2 == 1) CODE_B else CODE_A) }
-            val tariff = tariff(entry(CODE_B, baseDuty(duty), vat(vat)), entry(CODE_A, baseDuty(duty)))
+            val approvals = lines.associate { it.number to approval(CODES[(it.number - 1) % 3]) }
+            val (both, noVat, noDuty) = CODES
+            val tariff = tariff(
+                entry(both, baseDuty(duty), vat(vat)),
+                entry(noVat, baseDuty(duty)),
+                entry(noDuty, vat(vat)),
+            )
 
             val customsValue = (value + transport).toBigInteger()
             val expected = lines.map { Expected(it.number, customsValue, costs.toBigInteger(), duty, vat) }

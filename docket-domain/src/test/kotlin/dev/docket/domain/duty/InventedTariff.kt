@@ -39,6 +39,8 @@ internal fun info(
 internal fun baseDuty(perMillion: Long, info: MeasureInfo = info("103")) =
     Measure.BaseDuty(info, DutyAmount.Percent(Rate(perMillion)))
 
+internal fun dutyByWeight(text: String = "5 GBP / kg") = Measure.BaseDuty(info("103"), DutyAmount.Other(text))
+
 internal fun vat(perMillion: Long, additionalCode: String? = null, info: MeasureInfo = info("305")) =
     Measure.Vat(info, Rate(perMillion), additionalCode)
 

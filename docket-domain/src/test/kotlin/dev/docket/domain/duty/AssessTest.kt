@@ -54,8 +54,8 @@ class AssessTest {
     }
 
     @Test
-    fun `D2 a heading goes to a person`() {
-        val heading = tariff(entry(CODE_B, declarable = false))
+    fun `D2 a heading goes to a person even when it has rates`() {
+        val heading = tariff(entry(CODE_B, baseDuty(120_000), vat(200_000), declarable = false))
         val assessed = assess(invoice(line(1, 100)), mapOf(1 to approval(CODE_B)), heading, DAY)
         reasonsOf(assessed) shouldBe listOf(NotDeclarable(1))
     }
@@ -125,6 +125,12 @@ class AssessTest {
     fun `D4 a duty that is not a percentage goes to a person`() {
         val byWeight = Measure.BaseDuty(info("103"), DutyAmount.Other("92.00 GBP / 100 kg"))
         reasonsOf(assessOneLine(byWeight, vat(200_000))) shouldBe listOf(DutyNotInPercent(1, "92.00 GBP / 100 kg"))
+    }
+
+    @Test
+    fun `D4 two base duties do not hide that one of them is not a percentage`() {
+        reasonsOf(assessOneLine(baseDuty(120_000), dutyByWeight(), vat(200_000))) shouldBe
+            listOf(NoSingleBaseDuty(1, 2), DutyNotInPercent(1, "5 GBP / kg"))
     }
 
     @Test
