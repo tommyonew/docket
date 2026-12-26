@@ -66,10 +66,14 @@ class SourceRulesTest {
             val e = f.toDouble()
             val g = 0.06
             val h = 2f
+            val i = text.toDoubleOrNull()
+            val j = Random.nextDouble()
+            val k = amounts.average().toLong()
+            val l = Math.random()
             val doubled = 1..2
             """,
         )
-        binaryFraction(file) shouldBe listOf(2, 3, 4, 5, 6)
+        binaryFraction(file) shouldBe (2..10).toList()
     }
 
     @Test
@@ -81,10 +85,23 @@ class SourceRulesTest {
             val c = LocalDate.now(ZoneOffset.UTC)
             val d = System.currentTimeMillis()
             val e = System.nanoTime()
-            val f = Instant.now(clock)
+            val f = InstantSource.system().instant()
+            val g = Calendar.getInstance()
+            val h = GregorianCalendar()
+            val i = IsoChronology.INSTANCE.dateNow()
+            val j = Date()
+            val k = Clock.tickSeconds(zone)
+            val l = Clock.System.now()
+            val m = times.map(Instant::now)
+            val n = measureTimeMillis { work() }
+            val o = measureTime { work() }
+            val p = TimeSource.Monotonic.markNow()
+            val q = Instant.now(clock)
+            val r = LocalDate.now(settings.clock)
+            val s = clock.instant()
             """,
         )
-        systemClock(file) shouldBe listOf(1, 2, 3, 4, 5)
+        systemClock(file) shouldBe (1..16).toList()
     }
 
     @Test
@@ -96,11 +113,23 @@ class SourceRulesTest {
             val b = "www.trade-tariff.service.gov.uk"
             val c = "tariff.example.com:443"
             val d = "51.140.0.1"
-            val e = "127.0.0.1"
-            val f = "org.example.net.Client"
+            val e = "api.zoll.de"
+            val f = "service.douane.nl"
+            val g = "api.customs.gov.au"
+            val h = "dns:///customs"
+            val i = "wss://office"
+            val j = "office.example.dev"
+            val k = "zoll.de."
+            val l = "2a00:1450:4001::200e"
+            val local = "127.0.0.1"
+            val type = "org.example.net.Client"
+            val sql = "WHERE d.id = :id AND n.at < :now"
+            val setting = "docket.office.url"
+            val time = "12:30:45"
+            val words = "e.g. a heading"
             """,
         )
-        internetAddress(file) shouldBe listOf(1, 2, 3, 4, 5)
+        internetAddress(file) shouldBe (1..13).toList()
     }
 
     @Test
@@ -111,11 +140,38 @@ class SourceRulesTest {
     }
 
     @Test
-    fun `only the configuration may read the system clock`() {
+    fun `only a configuration outside the domain may read the system clock`() {
         val code = "val clock = Clock.systemUTC()\n"
-        breaks(SourceFile("docket-service/src/main/kotlin/ClockConfiguration.kt", code)).shouldBeEmpty()
-        breaks(SourceFile("docket-service/src/main/kotlin/ClockUser.kt", code)) shouldBe
-            listOf("docket-service/src/main/kotlin/ClockUser.kt:1 reads a system clock")
+        val inService = "docket-service/src/main/kotlin/ClockConfiguration.kt"
+        val inDomain = "docket-domain/src/main/kotlin/ClockConfiguration.kt"
+        breaks(SourceFile(inService, code)).shouldBeEmpty()
+        breaks(SourceFile(inDomain, code)) shouldBe listOf("$inDomain:1 reads a system clock")
+    }
+
+    @Test
+    fun `every rule reaches the main code`() {
+        val kotlin = planted(
+            """
+            val a = names.first()!!
+            val b = GlobalScope
+            val c = runBlocking { }
+            val d = 0.06
+            val e = Instant.now()
+            val f = "http://office"
+            """,
+        )
+        val long = SourceFile("fake-office/src/main/kotlin/Long.kt", "val a = 1\n".repeat(301))
+        val java = SourceFile("fake-office/src/main/java/Planted.java", "class Planted {}\n")
+        listOf(kotlin, long, java).flatMap(::breaks) shouldBe listOf(
+            "docket-service/src/main/kotlin/Planted.kt:1 forces a value with !!",
+            "docket-service/src/main/kotlin/Planted.kt:2 uses GlobalScope",
+            "docket-service/src/main/kotlin/Planted.kt:3 uses runBlocking outside main",
+            "docket-service/src/main/kotlin/Planted.kt:4 uses a binary fraction",
+            "docket-service/src/main/kotlin/Planted.kt:5 reads a system clock",
+            "docket-service/src/main/kotlin/Planted.kt:6 has an internet address",
+            "fake-office/src/main/kotlin/Long.kt:301 has more than 300 lines",
+            "fake-office/src/main/java/Planted.java:1 is not Kotlin",
+        )
     }
 
     @Test
