@@ -2,23 +2,26 @@ package dev.docket.structure
 
 private const val MAX_LINES = 300
 
-private val fractionNames = Regex("""\w*(Double|Float)(?![a-z])\w*|\baverage\s*\(|\bMath\s*\.\s*random\b""")
+/** `double` and `floatOrNull` are how kotlinx.serialization reads a number. */
+private val fractionNames = Regex(
+    """\w*(Double|Float)(?![a-z])\w*|\b(double|float)(OrNull)?\b|\baverage\s*\(|\bMath\s*\.\s*random\b""",
+)
 
 /** Only `now(clock)` and calls on a clock that somebody passed in are fine. */
 private val systemClocks = Regex(
     """\b(Clock|InstantSource)\s*\.\s*(system|tick|System)\w*""" +
-        """|(?<![cC]lock)(\.|::)\s*(now|\w+Now)\b(?!\s*\(\s*[\w.]*[cC]lock\s*\))""" +
+        """|(?<![cC]lock)(\.|::)\s*(now|\w+Now)\b(?!\s*\(\s*[\w.]*[cC]lock\b)""" +
         """|\b(currentTimeMillis|nanoTime|measure(Nano|Time)\w*|TimeSource|Calendar|GregorianCalendar)\b""" +
         """|\bDate\(\)""",
 )
 
 private val url = Regex("""\b[a-z][a-z0-9+.-]*://""", RegexOption.IGNORE_CASE)
 
-/** Two letters at the end can be a country. `id` and `at` are left out after one name, because SQL has `d.id`. */
+/** Two letters at the end can be a country. After one name, a few are more likely a column or a file. */
 private val host = Regex(
     """\bwww\.""" +
         """|\b(([a-z0-9-]+\.)+(com|org|net|gov|edu|info|dev|app|cloud)""" +
-        """|([a-z0-9-]+\.){2,}[a-z]{2}|[a-z0-9-]+\.(?!(id|at)\b)[a-z]{2})(?!\.?[\w-])""" +
+        """|([a-z0-9-]+\.){2,}[a-z]{2}|[a-z0-9-]+\.(?!(id|at|no|md|sh)\b)[a-z]{2})(?!\.?[\w-])""" +
         """|\b(?!127\.0\.0\.1\b)\d{1,3}(\.\d{1,3}){3}\b""" +
         """|(?<![\w:])([0-9a-f]{1,4}:)+(:[0-9a-f]*|([0-9a-f]{1,4}:){6}[0-9a-f]{1,4})""",
     RegexOption.IGNORE_CASE,
