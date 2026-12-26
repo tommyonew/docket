@@ -32,8 +32,9 @@ internal fun answer(words: List<String>, tariff: Tariff): Answer {
     } catch (wrong: IllegalArgumentException) {
         return Answer.NotUnderstood(wrong.message.orEmpty())
     }
-    val assessed = assess(question.invoice, mapOf(1 to question.approval), tariff, question.on)
-    return Answer.Explained(explanation(question, tariff.find(question.approval.code), assessed))
+    val entry = tariff.find(question.approval.code)
+    val assessed = assess(question.invoice, mapOf(1 to question.approval), { entry }, question.on)
+    return Answer.Explained(explanation(question, entry, assessed))
 }
 
 /** A word that is left out could make the amount wrong: 8 000 comes as value=8 and 000. */

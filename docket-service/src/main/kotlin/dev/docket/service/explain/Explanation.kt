@@ -3,29 +3,30 @@ package dev.docket.service.explain
 import dev.docket.domain.duty.Assessed
 import dev.docket.domain.duty.LineAssessment
 import dev.docket.domain.duty.Reason
-import dev.docket.domain.duty.Step
 import dev.docket.domain.money.Pence
 import dev.docket.domain.money.plus
 import dev.docket.domain.tariff.TariffEntry
 import java.util.Locale
 
+private const val NOT_CLAIMED = "Not claimed, because only a person can say that it applies:"
 private const val LICENCE =
     "Contains public sector information licensed under the Open Government Licence v3.0."
 
-/** The parts of the answer, with an empty line between them. A part that has nothing to say is left out. */
-internal fun explanation(question: Question, entry: TariffEntry?, assessed: Assessed): String {
-    val parts = when (assessed) {
-        is Assessed.Done -> assessed.assessment.lines.flatMap { listOf(amounts(it), notClaimed(it)) }
+/** The parts of the answer, with an empty line between them. */
+internal fun explanation(question: Question, entry: TariffEntry?, assessed: Assessed): String = buildList {
+    add(goods(question, entry))
+    when (assessed) {
+        is Assessed.Done -> assessed.assessment.lines.forEach { line ->
+            add(amounts(line))
+            if (line.reliefsNotClaimed.isNotEmpty()) add(list(NOT_CLAIMED, line.reliefsNotClaimed))
+        }
 
-        is Assessed.Unclear -> listOf(
-            "A person must decide first:\n" + assessed.reasons.joinToString("\n") { "- " + it.inEnglish(question) },
-        )
+        is Assessed.Unclear -> add(list("A person must decide first:", assessed.reasons.map { it.inEnglish(question) }))
 
         is Assessed.CodesMissing -> error("the only line has a code")
     }
-    val source = entry?.let { "Tariff: ${it.source.url}, fetched on ${it.source.fetchedOn}\n$LICENCE" }
-    return (listOf(goods(question, entry)) + parts + source).filterNotNull().joinToString("\n\n")
-}
+    if (entry != null) add("Tariff: ${entry.source.url}, fetched on ${entry.source.fetchedOn}\n$LICENCE")
+}.joinToString("\n\n")
 
 private fun goods(question: Question, entry: TariffEntry?): String {
     val line = question.invoice.lines.single()
@@ -38,19 +39,14 @@ private fun goods(question: Question, entry: TariffEntry?): String {
     ).joinToString("\n")
 }
 
-private fun amounts(line: LineAssessment): String =
-    (line.steps.map(::row) + total(line.duty + line.vat)).joinToString("\n")
-
-private fun row(step: Step): String = "${total(step.amount, step.label)}  ${step.because}"
-
-private fun total(amount: Pence, label: String = "Duty and VAT together"): String =
-    label.padEnd(32) + amount.inPounds().padStart(14)
-
-private fun notClaimed(line: LineAssessment): String? {
-    if (line.reliefsNotClaimed.isEmpty()) return null
-    return "Not claimed, because only a person can say that it applies:\n" +
-        line.reliefsNotClaimed.joinToString("\n") { "- $it" }
+private fun amounts(line: LineAssessment): String {
+    val steps = line.steps.map { "${amount(it.label, it.amount)}  ${it.because}" }
+    return (steps + amount("Duty and VAT together", line.duty + line.vat)).joinToString("\n")
 }
+
+private fun amount(label: String, amount: Pence): String = label.padEnd(32) + amount.inPounds().padStart(14)
+
+private fun list(title: String, points: List<String>): String = points.joinToString("\n- ", prefix = "$title\n- ")
 
 private fun Reason.inEnglish(question: Question): String = when (this) {
     is Reason.CodeNotFound ->
