@@ -38,7 +38,9 @@ internal fun SavedMeasure.toMeasure(areas: Map<String, List<String>>): Measure {
 
 private fun countries(area: String, areas: Map<String, List<String>>): Set<Origin> {
     if (COUNTRY.matches(area)) return setOf(Origin(area))
-    val members = requireNotNull(areas[area]) { "the area $area is not in the file" }
+    val members = areas[area].orEmpty()
+    // An area that covers nobody would make its measure disappear.
+    require(members.isNotEmpty()) { "the file does not say which countries are in the area $area" }
     return members.map(::Origin).toSet()
 }
 

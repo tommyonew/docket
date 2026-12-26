@@ -23,16 +23,28 @@ internal sealed interface Answer {
 /** One line of goods, and the day for which the tariff is asked. */
 internal class Question(val invoice: Invoice, val approval: Approval, val on: LocalDate)
 
+private val NAMES = setOf("code", "origin", "value", "docs", "on")
+
 /** Explains the duty on one line of goods. Every word has the form name=value. */
 internal fun answer(words: List<String>, tariff: Tariff): Answer {
-    val typed = words.associate { it.substringBefore('=') to it.substringAfter('=') }
     val question = try {
-        question(typed)
+        question(typed(words))
     } catch (wrong: IllegalArgumentException) {
         return Answer.NotUnderstood(wrong.message.orEmpty())
     }
     val assessed = assess(question.invoice, mapOf(1 to question.approval), tariff, question.on)
     return Answer.Explained(explanation(question, tariff.find(question.approval.code), assessed))
+}
+
+/** A word that is left out could make the amount wrong: 8 000 comes as value=8 and 000. */
+private fun typed(words: List<String>): Map<String, String> {
+    val typed = mutableMapOf<String, String>()
+    words.forEach { word ->
+        val name = word.substringBefore('=', missingDelimiterValue = "")
+        require(name in NAMES) { "'$word' is not understood. Write every value without spaces." }
+        require(typed.put(name, word.substringAfter('=')) == null) { "'$word' is the second value for $name" }
+    }
+    return typed
 }
 
 private fun question(typed: Map<String, String>): Question {
@@ -44,10 +56,13 @@ private fun question(typed: Map<String, String>): Question {
     return Question(Invoice("explain", listOf(line), Pence(0), Pence(0)), approval, day(word("on")))
 }
 
-private fun pence(pounds: String): Pence = try {
-    Pence(BigDecimal(pounds).movePointRight(2).longValueExact())
-} catch (wrong: ArithmeticException) {
-    throw IllegalArgumentException("'$pounds' is not an amount in whole pennies, or it is too large", wrong)
-} catch (wrong: NumberFormatException) {
-    throw IllegalArgumentException("'$pounds' is not an amount in pounds like 8000 or 8000.50", wrong)
+private fun pence(pounds: String): Pence {
+    val why = "'$pounds' is not an amount like 8000 or 8000.50, of at most 10 million pounds"
+    return try {
+        Pence(BigDecimal(pounds).movePointRight(2).longValueExact())
+    } catch (inexact: ArithmeticException) {
+        throw IllegalArgumentException(why, inexact)
+    } catch (wrong: IllegalArgumentException) {
+        throw IllegalArgumentException(why, wrong)
+    }
 }

@@ -18,12 +18,11 @@ curl --fail --silent --show-error --max-time 60 --output "$work/full.json" "$url
 hash=$(shasum -a 256 "$work/full.json" | cut -d ' ' -f 1)
 jq --raw-output --from-file tools/keep.jq --arg code "$code" --arg url "$url" --arg hash "$hash" \
   --arg day "$(date -u +%F)" "$work/full.json" > "$work/kept.json"
-jq empty "$work/kept.json"
 
-# Nothing is replaced before the new file is complete.
-mkdir -p tariff
-mv "$work/kept.json" "tariff/$code.json"
-
+# The whole folder is built as a copy first. A file without content, new or old, stops the script before anything changes.
+mkdir -p tariff "$work/tariff"
+find tariff -name '*.json' -exec cp {} "$work/tariff/" \;
+mv "$work/kept.json" "$work/tariff/$code.json"
 {
   cat <<'TEXT'
 # Where the tariff files come from
@@ -37,8 +36,12 @@ A file keeps the import measures only, so the hash is the one of the full answer
 | Code | Goods | Address | Fetched on | SHA-256 of the full answer |
 | --- | --- | --- | --- | --- |
 TEXT
-  jq --raw-output '"| \(.code) | \(.description) | <\(.source.url)> | \(.source.fetchedOn) | `\(.source.sha256)` |"' tariff/*.json
+  for file in "$work"/tariff/*.json; do
+    jq --exit-status --raw-output \
+      '"| \(.code) | \(.description) | <\(.source.url)> | \(.source.fetchedOn) | `\(.source.sha256)` |"' "$file"
+  done
 } > "$work/SOURCES.md"
+mv "$work/tariff/$code.json" "tariff/$code.json"
 mv "$work/SOURCES.md" tariff/SOURCES.md
 
 echo "Saved tariff/$code.json: $(jq --raw-output '"\(.type), \(.measures | length) measures"' "tariff/$code.json")"
