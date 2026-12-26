@@ -54,5 +54,9 @@ public sealed interface Assessed {
 
     public data class Done(val assessment: Assessment) : Assessed
 
-    public data class Unclear(val reasons: List<Reason>) : Assessed
+    public data class Unclear(val reasons: List<Reason>) : Assessed {
+        init {
+            require(reasons.isNotEmpty()) { "a person needs at least one reason" }
+        }
+    }
 }

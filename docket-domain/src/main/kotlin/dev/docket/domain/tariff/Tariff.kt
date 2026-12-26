@@ -43,7 +43,11 @@ public data class Area(val id: String, val members: Set<Origin>, val excluded: S
 }
 
 /** One group of an import control. The importer must name one of the accepted codes. */
-public data class ConditionGroup(val code: String, val accepted: Set<DocumentCode>)
+public data class ConditionGroup(val code: String, val accepted: Set<DocumentCode>) {
+    init {
+        require(accepted.isNotEmpty()) { "condition group $code accepts no document" }
+    }
+}
 
 /** Both days are included. Without [until] the measure has no end yet. */
 public data class MeasureInfo(
