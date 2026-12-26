@@ -1,5 +1,6 @@
 package dev.docket.structure
 
+import org.jetbrains.kotlin.cli.common.ExitCode
 import org.jetbrains.kotlin.cli.common.arguments.K2JVMCompilerArguments
 import org.jetbrains.kotlin.cli.common.messages.CompilerMessageSeverity
 import org.jetbrains.kotlin.cli.common.messages.CompilerMessageSourceLocation
@@ -24,11 +25,12 @@ internal fun compilerErrors(snippet: File): List<String> {
         renderInternalDiagnosticNames = true
     }
     val errors = ErrorCollector()
-    try {
+    val exitCode = try {
         K2JVMCompiler().exec(errors, Services.EMPTY, arguments)
     } finally {
         output.deleteRecursively()
     }
+    check(errors.hasErrors() == (exitCode != ExitCode.OK)) { "The compiler ended with $exitCode: ${errors.names}" }
     return errors.names
 }
 

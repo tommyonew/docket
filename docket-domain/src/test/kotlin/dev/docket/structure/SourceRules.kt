@@ -32,23 +32,27 @@ private val mainFunction = Regex("""^(suspend )?fun main\(.*(\n([ })].*)?)*""", 
 
 private val blocking = Regex("""^(?!import [\w.]+$).*\brunBlocking\b""", RegexOption.MULTILINE)
 
+private class SourceRule(val message: String, val brokenLines: (SourceFile) -> List<Int>)
+
+private val lengthRule = SourceRule("has more than $MAX_LINES lines", ::tooLong)
+
+private val mainRules = listOf(
+    // The other rules read Kotlin, so Java would pass them unread.
+    SourceRule("is not Kotlin") { if (it.path.endsWith(".kt")) emptyList() else listOf(1) },
+    SourceRule("forces a value with !!", ::forcedValue),
+    SourceRule("uses GlobalScope", ::globalScope),
+    SourceRule("uses runBlocking outside main", ::blockingOutsideMain),
+    SourceRule("uses a binary fraction", ::binaryFraction),
+    SourceRule("reads a system clock") { if (it.mayReadTheClock) emptyList() else systemClock(it) },
+    SourceRule("has an internet address", ::internetAddress),
+    lengthRule,
+)
+
 /** Every break of a rule of SPEC.md 7.4 in this file, as "path:line what is wrong". */
 internal fun breaks(file: SourceFile): List<String> {
-    val found = if (file.isMain) mainBreaks(file) else emptyMap()
-    return (found + ("has more than $MAX_LINES lines" to tooLong(file)))
-        .flatMap { (what, lines) -> lines.map { "${file.path}:$it $what" } }
+    val rules = if (file.isMain) mainRules else listOf(lengthRule)
+    return rules.flatMap { rule -> rule.brokenLines(file).map { "${file.path}:$it ${rule.message}" } }
 }
-
-private fun mainBreaks(file: SourceFile): Map<String, List<Int>> = mapOf(
-    // The rules read Kotlin, so Java would pass them unread.
-    "is not Kotlin" to if (file.path.endsWith(".kt")) emptyList() else listOf(1),
-    "forces a value with !!" to forcedValue(file),
-    "uses GlobalScope" to globalScope(file),
-    "uses runBlocking outside main" to blockingOutsideMain(file),
-    "uses a binary fraction" to binaryFraction(file),
-    "reads a system clock" to if (file.mayReadTheClock) emptyList() else systemClock(file),
-    "has an internet address" to internetAddress(file),
-)
 
 private val SourceFile.mayReadTheClock: Boolean
     get() = path.endsWith("Configuration.kt") && !path.startsWith("docket-domain/")

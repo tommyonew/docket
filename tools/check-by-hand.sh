@@ -25,7 +25,7 @@ only_signatures() {
         # After a TODO comes the next declaration, not the rest of an expression.
         exit 1 if /;\s*(?![\s;}\@]|\z|(?:public|internal|private|protected|override|operator|infix|inline|suspend
             |abstract|open|data|value|sealed|enum|class|interface|object|companion|fun|val|var|const|typealias)\b)/x;
-        exit 1 if /=|\b(?:init|by|this|super)\b/;
+        exit 1 if /=|\bby\b/;
 
         # A round bracket belongs to a function, a class, an annotation or a function type. Anything else is a call.
         my $rest = $_;

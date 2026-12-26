@@ -44,7 +44,7 @@ private fun tokensOf(text: String): List<Token> {
 }
 
 /** All source files of the four modules, tests included. */
-internal fun projectFiles(): List<SourceFile> = projectRoot.listFiles().orEmpty()
+internal fun projectFiles(root: File = projectRoot): List<SourceFile> = root.listFiles().orEmpty()
     .map { it.resolve("src") }
     .flatMap { src -> src.walk().filter { it.isFile && it.extension in setOf("kt", "java") } }
-    .map { SourceFile(it.relativeTo(projectRoot).invariantSeparatorsPath, it.readText()) }
+    .map { SourceFile(it.relativeTo(root).invariantSeparatorsPath, it.readText()) }
