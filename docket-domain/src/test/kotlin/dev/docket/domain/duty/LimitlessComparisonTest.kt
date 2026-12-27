@@ -19,7 +19,7 @@ private val LIMIT = 1_000_000_000.toBigInteger()
 /** Line 1 has both rates, line 2 has no VAT rate, line 3 has no duty rate, and so on. */
 private val CODES = listOf(CODE_B, CODE_A, CommodityCode("3333333333"))
 
-/** Compares `assess` with a calculation in [BigInteger], which has no limit and stops nowhere. */
+/** Compares `assess` with a calculation in [BigInteger], where no amount is too large. D13 says where a line stops. */
 class LimitlessComparisonTest {
     /** What one line comes to, with the rates that its code has. */
     private class Expected(line: Int, customsValue: BigInteger, costs: BigInteger, duty: Long, vat: Long) {
