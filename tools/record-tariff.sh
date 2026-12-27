@@ -14,10 +14,19 @@ url="https://www.trade-tariff.service.gov.uk/api/v2/commodities/$code"
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 
-curl --fail --silent --show-error --max-time 60 --output "$work/full.json" "$url"
+curl --fail --silent --show-error --max-time 60 --dump-header "$work/headers.txt" --output "$work/full.json" "$url"
+
+# The service can answer from a cache with the measures of yesterday. The day in the file must be the day of its measures.
+read -r day today < <(LC_ALL=C date -u '+%F %a, %d %b %Y')
+made=$(tr -d '\r' < "$work/headers.txt" | sed -n 's/^[Dd]ate: //p')
+if [[ "$made" != "$today "* ]]; then
+  echo "The service made this answer on '$made', and today is $today in UTC. Nothing was saved. Try again later." >&2
+  exit 1
+fi
+
 hash=$(shasum -a 256 "$work/full.json" | cut -d ' ' -f 1)
 jq --raw-output --from-file tools/keep.jq --arg code "$code" --arg url "$url" --arg hash "$hash" \
-  --arg day "$(date -u +%F)" "$work/full.json" > "$work/kept.json"
+  --arg day "$day" "$work/full.json" > "$work/kept.json"
 if [[ ! -s "$work/kept.json" ]]; then
   echo "the answer is empty" >&2
   exit 1

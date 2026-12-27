@@ -15,7 +15,8 @@ verify: no-other-test-run test
 # Reads the saved files only. The day is ON=2026-12-26, or today in UTC, like the day in the files.
 TODAY := $(shell date -u +%F)
 
-# What make cannot pass on would make the amount wrong, so it stops: VALUE=8 000 comes as VALUE=8 and a target 000.
+# A word that make cannot pass on would make the amount wrong, so it stops: VALUE=8 000 comes as VALUE=8 and a target 000.
+# It does not see a name that was typed twice: the last value counts, and the answer shows it.
 WORDS = CODE ORIGIN VALUE DOCS ON
 GIVEN = $(foreach name,$(.VARIABLES),$(if $(filter command,$(origin $(name))),$(name)))
 SPARE = $(strip $(filter-out explain,$(MAKECMDGOALS)) $(filter-out $(WORDS) JAVA_HOME,$(GIVEN)))
