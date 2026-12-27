@@ -54,10 +54,53 @@ class AnswerTest {
     }
 
     @Test
-    fun `the day that was asked and the day of the file are two different days`() {
-        val text = textOf(answer("6113001000", "on" to "2026-12-30"))
-        text shouldContain "from US, on 2026-12-30"
-        text shouldContain "6113001000, fetched on 2026-12-26"
+    fun `a day after the file was fetched has a warning before the amounts`() {
+        val later = textOf(answer("6113001000", "on" to "2026-12-27"))
+        later shouldContain """
+            Goods worth £1,000.00 from US, on 2026-12-27
+
+            Warning: the tariff may have changed since it was fetched on 2026-12-26, so this answer can be wrong.
+
+            Value
+        """.trimIndent()
+        later shouldContain "Duty and VAT together                  £296.00"
+        later shouldContain "6113001000, fetched on 2026-12-26"
+    }
+
+    @Test
+    fun `a day after the file was fetched has the same warning when a person must decide`() {
+        textOf(answer("8518290010", "on" to "2031-06-01")) shouldContain """
+            on 2031-06-01
+
+            Warning: the tariff may have changed since it was fetched on 2026-12-26, so this answer can be wrong.
+
+            A person must decide first:
+        """.trimIndent()
+    }
+
+    @Test
+    fun `the day of the file has no warning`() {
+        textOf(answer("6113001000", "on" to "2026-12-26")) shouldNotContain "Warning"
+    }
+
+    /** The supplementary unit of the loudspeakers counts from 2026-04-16. The file cannot say what counted before. */
+    @Test
+    fun `a day before the file was fetched is refused, with both days and no amount`() {
+        listOf("2026-12-25", "2026-04-15", "2020-12-31").forEach { day ->
+            answer("8518290010", "on" to day) shouldBe Answer.Refused(
+                "There is no answer for $day. The tariff file of 8518290010 was fetched on 2026-12-26, " +
+                    "and measures that ended before then are not in it. Ask for 2026-12-26 or a later day.",
+            )
+        }
+    }
+
+    @Test
+    fun `a code without a file has no day to compare with`() {
+        listOf("2020-12-31", "2031-06-01").forEach { day ->
+            val text = textOf(answer("1234567890", "on" to day))
+            text shouldContain "There is no tariff file for this code."
+            text shouldNotContain "Warning"
+        }
     }
 
     @Test
@@ -95,15 +138,6 @@ class AnswerTest {
         )
         reasonsIn(answer("8518290010")).shouldContainExactly(
             "- Supplementary unit (type 109) counts for these goods, and there is no rule for it.",
-        )
-    }
-
-    /** The first measures of the UK tariff count from January 1, 2021. */
-    @Test
-    fun `a day before the tariff began has no rates`() {
-        reasonsIn(answer("6113009000", "on" to "2020-12-31")).shouldContainExactly(
-            "- 0 base duties count for this origin and day, but it must be exactly one.",
-            "- 0 standard VAT rates count for this origin and day, but it must be exactly one.",
         )
     }
 

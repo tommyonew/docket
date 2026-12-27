@@ -10,6 +10,8 @@ fun main(args: Array<String>) {
     when (val answered = answer(args.toList(), TariffReader(Path.of("tariff")))) {
         is Answer.Explained -> println(answered.text)
 
+        is Answer.Refused -> TODO()
+
         is Answer.NotUnderstood -> {
             System.err.println("${answered.why}\n$USAGE")
             exitProcess(2)

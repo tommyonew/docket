@@ -18,6 +18,9 @@ internal sealed interface Answer {
     data class Explained(val text: String) : Answer
 
     data class NotUnderstood(val why: String) : Answer
+
+    /** The question is clear, but the saved tariff cannot answer it. */
+    data class Refused(val why: String) : Answer
 }
 
 /** One line of goods, and the day for which the tariff is asked. */

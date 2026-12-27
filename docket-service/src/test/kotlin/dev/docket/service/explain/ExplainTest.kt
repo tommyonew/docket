@@ -49,9 +49,23 @@ class ExplainTest {
         run.errors shouldContain "Example: make explain CODE=7612100000"
     }
 
-    /** With --dry-run make shows its command and does not start Gradle. Its day comes from a date of this test. */
+    @Test
+    fun `a day before the file was fetched is an error with both days, and no amount`() {
+        val run = explain("code=7612100000", "origin=US", "value=8000", "docs=Y926", "on=2026-12-25")
+        run.exit shouldBe 2
+        run.output shouldBe ""
+        run.errors shouldContain "There is no answer for 2026-12-25."
+        run.errors shouldContain "fetched on 2026-12-26"
+        run.errors shouldNotContain "Example"
+    }
+
+    /**
+     * With --dry-run make shows its command and does not start Gradle. Its day comes from a date of this test,
+     * which answers for UTC only, like the day in the tariff files.
+     */
     private fun make(vararg words: String): Run {
-        val date = programs.resolve("date").apply { writeText("#!/bin/bash\n[[ \"$*\" == +%F ]] && echo 2031-02-03\n") }
+        val date = programs.resolve("date")
+        date.writeText("#!/bin/bash\n[[ \"$*\" == \"-u +%F\" ]] && echo 2031-02-03\n")
         date.toFile().setExecutable(true)
         val process = ProcessBuilder(listOf("make", "--dry-run", "explain") + words)
             .directory(File(System.getProperty("docket.root"))).redirectErrorStream(true)
@@ -67,7 +81,7 @@ class ExplainTest {
     }
 
     @Test
-    fun `without a day make asks for today`() {
+    fun `without a day make asks for today in UTC`() {
         make("CODE=7612100000", "ORIGIN=US", "VALUE=8000").output shouldContain
             "'code=7612100000 origin=US value=8000 docs= on=2031-02-03'"
     }
