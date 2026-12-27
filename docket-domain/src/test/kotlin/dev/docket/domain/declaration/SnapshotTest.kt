@@ -16,14 +16,28 @@ import io.kotest.matchers.string.shouldContain
 import org.junit.jupiter.api.Test
 
 class SnapshotTest {
-    private val filed = DeclarationSnapshot(ID, FILING, INVOICE, APPROVALS)
-        .copy(assessment = ASSESSMENT, lrn = "DK000000000123", filedAt = FILED_AT)
+    private val new = DeclarationSnapshot(
+        ID,
+        DRAFT,
+        INVOICE,
+        approvals = mapOf(2 to APPROVAL_B),
+        reasons = null,
+        assessment = null,
+        lrn = null,
+        filedAt = null,
+        mrn = null,
+        acceptedAt = null,
+        releasedAt = null,
+        problems = null,
+    )
+    private val approved = new.copy(state = READY, approvals = APPROVALS, assessment = ASSESSMENT)
+    private val filed = approved.copy(state = FILING, lrn = "DK000000000123", filedAt = FILED_AT)
 
     /** Every row typed in value by value, so that two mistakes on the way there and back cannot hide each other. */
     private val rows = mapOf(
-        draft to DeclarationSnapshot(ID, DRAFT, INVOICE, mapOf(2 to APPROVAL_B)),
-        needsBroker to DeclarationSnapshot(ID, NEEDS_BROKER, INVOICE, needsBroker.approvals, reasons = REASONS),
-        ready to DeclarationSnapshot(ID, READY, INVOICE, APPROVALS, assessment = ASSESSMENT),
+        draft to new,
+        needsBroker to new.copy(state = NEEDS_BROKER, approvals = needsBroker.approvals, reasons = REASONS),
+        ready to approved,
         filing to filed,
         accepted to filed.copy(state = ACCEPTED, mrn = MRN, acceptedAt = ACCEPTED_AT),
         released to
@@ -40,6 +54,13 @@ class SnapshotTest {
                 row.toDeclaration() shouldBe declaration
             }
         }
+    }
+
+    @Test
+    fun `a refusal without problems survives too, because the office may give none`() {
+        val silent = filed.copy(state = REFUSED, problems = emptyList())
+        silent.toDeclaration() shouldBe refused.copy(problems = emptyList())
+        silent.toDeclaration().toSnapshot() shouldBe silent
     }
 
     /** A value that only some states have, with a way to leave it out and a way to fill it in. */
@@ -67,7 +88,7 @@ class SnapshotTest {
                 val without = column.without(row)
                 val wrong = if (without == row) column.with(row) else without
                 withClue("${row.state} ${column.name}") {
-                    val message = shouldThrow<IllegalArgumentException> { wrong.toDeclaration() }.message
+                    val message = shouldThrow<IllegalStateException> { wrong.toDeclaration() }.message
                     message shouldContain "declaration 123 is ${row.state}"
                     message shouldContain column.name
                 }
@@ -77,7 +98,7 @@ class SnapshotTest {
 
     @Test
     fun `the LRN of another declaration is refused`() {
-        shouldThrow<IllegalArgumentException> { filed.copy(lrn = "DK000000000124").toDeclaration() }
+        shouldThrow<IllegalStateException> { filed.copy(lrn = "DK000000000124").toDeclaration() }
             .message shouldContain "lrn"
     }
 
@@ -86,7 +107,7 @@ class SnapshotTest {
         rows.values.forEach { row ->
             val approvals = if (row.state == DRAFT) APPROVALS else row.approvals - 1
             withClue(row.state) {
-                shouldThrow<IllegalArgumentException> { row.copy(approvals = approvals).toDeclaration() }
+                shouldThrow<IllegalStateException> { row.copy(approvals = approvals).toDeclaration() }
                     .message shouldContain "approvals"
             }
         }
@@ -97,7 +118,7 @@ class SnapshotTest {
         rows.values.forEach { row ->
             val approvals = row.approvals + (3 to APPROVAL_B)
             withClue(row.state) {
-                shouldThrow<IllegalArgumentException> { row.copy(approvals = approvals).toDeclaration() }
+                shouldThrow<IllegalStateException> { row.copy(approvals = approvals).toDeclaration() }
                     .message shouldContain "approvals"
             }
         }
@@ -113,7 +134,7 @@ class SnapshotTest {
             val wrongAmounts = listOf(oneLine, otherNumbers).map { row.copy(assessment = it) }
             withClue(state) {
                 (wrongAmounts + row.copy(approvals = otherCode)).forEach { wrong ->
-                    shouldThrow<IllegalArgumentException> { wrong.toDeclaration() }.message shouldContain "assessment"
+                    shouldThrow<IllegalStateException> { wrong.toDeclaration() }.message shouldContain "assessment"
                 }
             }
         }
@@ -121,7 +142,7 @@ class SnapshotTest {
 
     @Test
     fun `a declaration that needs a broker has at least one reason`() {
-        shouldThrow<IllegalArgumentException> {
+        shouldThrow<IllegalStateException> {
             rows.getValue(needsBroker).copy(reasons = emptyList()).toDeclaration()
         }.message shouldContain "reasons"
     }

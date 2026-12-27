@@ -76,6 +76,13 @@ class StatesTest {
     }
 
     @Test
+    fun `approve assesses again when the same code is approved on a later day`() {
+        val later = ready.approve(1, APPROVAL_A, TARIFF, DAY.plusDays(1)).shouldBeInstanceOf<Ready>()
+        later.approvals shouldBe APPROVALS
+        later.assessment.on shouldBe DAY.plusDays(1)
+    }
+
+    @Test
     fun `a line that is not on the invoice cannot be approved`() {
         listOf(0, 3).forEach { line ->
             shouldThrow<IllegalArgumentException> { draft.approve(line, APPROVAL_B, TARIFF, DAY) }
