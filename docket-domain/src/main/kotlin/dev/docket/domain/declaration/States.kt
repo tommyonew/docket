@@ -11,8 +11,9 @@ import java.time.Instant
 import java.time.LocalDate
 
 /**
- * One invoice on its way through customs. Each state has only the moves that it allows, and only this module can make
- * a state. So a wrong move does not compile.
+ * One invoice on its way through customs. Each state has only the moves that it allows, and other modules cannot call
+ * its constructor. So a wrong move does not compile. The database needs one other way in, [toDeclaration], which
+ * refuses a row that does not fit its state.
  */
 public sealed interface Declaration {
     public val id: DeclarationId

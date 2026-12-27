@@ -7,7 +7,7 @@ import dev.docket.domain.duty.Reason
 
 /*
  * A read-only List can still be the MutableList of somebody else. So everything that comes into a declaration is copied
- * once, on the way in. The builders of Kotlin give collections that refuse a change, also after a cast.
+ * on the way in. The builders of Kotlin give collections that refuse a change, also after a cast.
  */
 
 internal fun <T> List<T>.frozen(): List<T> = buildList { addAll(this@frozen) }
@@ -25,5 +25,13 @@ internal fun Assessment.frozen(): Assessment {
     return copy(lines = copies.frozen())
 }
 
-internal fun List<Reason>.frozenReasons(): List<Reason> =
-    map { if (it is Reason.DocumentMissing) it.copy(oneOf = it.oneOf.frozen()) else it }.frozen()
+internal fun List<Reason>.frozenReasons(): List<Reason> = map { it.frozen() }.frozen()
+
+/** Names every kind, so that the compiler asks about a new one, which could have a collection too. */
+private fun Reason.frozen(): Reason = when (this) {
+    is Reason.DocumentMissing -> copy(oneOf = oneOf.frozen())
+
+    is Reason.CodeNotFound, is Reason.NotDeclarable, is Reason.NoSingleBaseDuty, is Reason.NoSingleVat,
+    is Reason.DutyNotInPercent, is Reason.UnknownMeasure, is Reason.AmountTooLarge,
+    -> this
+}

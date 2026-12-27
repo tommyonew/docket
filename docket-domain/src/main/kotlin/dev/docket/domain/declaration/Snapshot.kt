@@ -39,10 +39,10 @@ public fun Declaration.toSnapshot(): DeclarationSnapshot = when (this) {
 }
 
 private fun Declaration.row(state: State) = DeclarationSnapshot(
-    id,
-    state,
-    invoice,
-    approvals,
+    id = id,
+    state = state,
+    invoice = invoice,
+    approvals = approvals,
     reasons = null,
     assessment = null,
     lrn = null,
