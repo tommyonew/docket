@@ -67,7 +67,7 @@ public fun DeclarationSnapshot.toDeclaration(): Declaration {
         State.RELEASED -> accepted().release(releasedAt ?: missing("releasedAt"))
         State.REFUSED -> filing().refuse(problems ?: missing("problems"))
     }
-    // What is missing stopped above. What is too much, or another LRN, is not in the declaration and shows here.
+    // A value that is too much, or an LRN that is missing or another one, is not in the declaration and shows here.
     val kept = declaration.toSnapshot()
     check(kept == this) { "$here, and this does not fit: ${namesOfOther(kept).joinToString()}" }
     return declaration

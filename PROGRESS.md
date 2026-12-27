@@ -1,6 +1,6 @@
 # Progress
-Now: S05, built on `slice/S05` and waiting for its third review. The first one found that a caller could change a filed declaration with its own lists. The second one found only a missing test
-Waiting for Tommy: what happens when a declaration is filed on a later day than the one of its assessment. A rate can change in between, and `file` keeps the amounts as they were assessed. This does not block S05, but S07 needs the answer.
+Now: S05, built on `slice/S05` and blocked: three reviews, and none passed. The first one found that a caller could change a filed declaration with its own lists. The second one found that no test had transport or costs. The third one found that no test noticed when the move `refuse` had another name or was hidden. All of it is repaired, but no reviewer has seen the last repair.
+Waiting for Tommy: a fourth review of S05, or the merge without one.
 
 | Slice | Date | Commit | Decisions |
 | --- | --- | --- | --- |

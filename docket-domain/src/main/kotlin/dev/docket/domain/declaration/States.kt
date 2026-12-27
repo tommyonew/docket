@@ -58,7 +58,7 @@ public data class Ready internal constructor(
     override val approvals: Map<Int, Approval>,
     val assessment: Assessment,
 ) : Open {
-    /** From here on nobody can change the invoice, the codes or the amounts. */
+    /** No move after this one changes the invoice, the codes or the amounts. */
     public fun file(at: Instant): Filing = Filing(id, invoice, approvals, assessment, filedAt = at)
 }
 
