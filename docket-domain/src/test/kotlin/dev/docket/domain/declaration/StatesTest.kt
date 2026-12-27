@@ -40,15 +40,17 @@ class StatesTest {
             REASONS + REASONS.map { it.copy(line = 2) }
     }
 
-    /** 1,000 pounds at 6% and at 12%, and then 20% VAT on 1,060 and on 1,120 pounds. */
+    /** 1,050 pounds at 6% and at 12%, and then 20% VAT on 1,050 + 63 + 150 and on 1,050 + 126 + 150 pounds. */
     @Test
     fun `approve gives a declaration that is ready, with its amounts`() {
         val approved = draft.approve(1, APPROVAL_A, TARIFF, DAY).shouldBeInstanceOf<Ready>()
         approved.id shouldBe ID
         approved.invoice shouldBe INVOICE
         approved.approvals shouldBe APPROVALS
-        approved.assessment.duty shouldBe Pence(18_000)
-        approved.assessment.vat shouldBe Pence(43_600)
+        approved.assessment.duty shouldBe Pence(18_900)
+        approved.assessment.vat shouldBe Pence(51_780)
+        approved.assessment.lines.map { it.reliefsNotClaimed } shouldBe
+            listOf(listOf("Suspension for ships"), emptyList())
         approved.assessment.on shouldBe DAY
     }
 
@@ -57,7 +59,7 @@ class StatesTest {
         val again = ready.approve(1, APPROVAL_B, TARIFF, DAY).shouldBeInstanceOf<Ready>()
         again.approvals shouldBe mapOf(1 to APPROVAL_B, 2 to APPROVAL_B)
         again.assessment.lines.map { it.code } shouldBe listOf(CODE_B, CODE_B)
-        again.assessment.duty shouldBe Pence(24_000)
+        again.assessment.duty shouldBe Pence(25_200)
     }
 
     @Test
