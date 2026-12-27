@@ -1,6 +1,6 @@
 # Progress
-Now: S04, blocked
-Waiting for Tommy: a fifth review of S04, which is built on `slice/S04` and not merged. Four reviews failed. The fourth found that the script could write the day of today into a file with the measures of yesterday, because the tariff service answers from a cache, and that no test covered an empty `ON=`. Both are fixed, but no reviewer has seen that.
+Now: S04, built on `slice/S04` and waiting for its fifth review. Tommy allowed this review after four had failed.
+Waiting for Tommy: nothing
 
 | Slice | Date | Commit | Decisions |
 | --- | --- | --- | --- |
