@@ -43,7 +43,7 @@ private const val DATE = """#!/bin/bash
 private const val HEADERS = "HTTP/2 200 \r\nlast-modified: Fri, 25 Dec 2026 05:21:20 GMT\r\n" +
     "date: Sat, 26 Dec 2026 05:34:52 GMT\r\nage: 51908\r\n\r\n"
 
-/** Runs tools/record-tariff.sh in a folder of its own, with a curl and a date of its own, on a computer in Jakarta. */
+/** Runs tools/record-tariff.sh in a folder of its own, with a curl and a date of its own, in Jakarta and in German. */
 class RecordTariffTest {
     @TempDir
     private lateinit var folder: Path
@@ -72,7 +72,7 @@ class RecordTariffTest {
         }
         val process = ProcessBuilder("/bin/bash", folder.resolve("tools/record-tariff.sh").toString(), CODE)
         process.environment()["PATH"] = "$programs:${System.getenv("PATH")}"
-        process.environment() += mapOf("TZ" to "Asia/Jakarta", "LC_ALL" to "id_ID.UTF-8")
+        process.environment() += mapOf("TZ" to "Asia/Jakarta", "LC_ALL" to "de_DE.UTF-8")
         process.environment()["ANSWER"] = folder.resolve("answer.json").apply { writeText(answer) }.toString()
         process.environment()["HEADERS"] = folder.resolve("headers.txt").apply { writeText(headers) }.toString()
         return process.redirectErrorStream(true).redirectOutput(folder.resolve("log").toFile()).start().waitFor()
