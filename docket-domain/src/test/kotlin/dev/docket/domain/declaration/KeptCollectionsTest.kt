@@ -12,6 +12,7 @@ import dev.docket.domain.duty.exampleB
 import dev.docket.domain.duty.tariff
 import dev.docket.domain.duty.vat
 import io.kotest.assertions.throwables.shouldThrow
+import io.kotest.assertions.withClue
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.types.shouldBeInstanceOf
 import org.junit.jupiter.api.Test
@@ -62,6 +63,19 @@ class KeptCollectionsTest {
         reliefs.forEach { it += "a relief that nobody found" }
         approvals.clear()
         made shouldBe refused
+    }
+
+    @Test
+    fun `every state keeps its lines and its codes when the caller changes the row`() {
+        listOf(draft, needsBroker, ready, filing, accepted, released, refused).forEach { state ->
+            val rowLines = state.invoice.lines.toMutableList()
+            val approvals = state.approvals.toMutableMap()
+            val row = state.toSnapshot().copy(invoice = INVOICE.copy(lines = rowLines), approvals = approvals)
+            val made = row.toDeclaration()
+            rowLines.clear()
+            approvals.clear()
+            withClue(row.state) { made shouldBe state }
+        }
     }
 
     @Test
