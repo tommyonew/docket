@@ -16,7 +16,7 @@ trap 'rm -rf "$work"' EXIT
 
 curl --fail --silent --show-error --max-time 60 --dump-header "$work/headers.txt" --output "$work/full.json" "$url"
 
-# The service can answer from a cache with the measures of yesterday. The day in the file must be the day of its measures.
+# The service can answer from a cache, with the measures of yesterday. The file must have the day of its measures.
 read -r day today < <(LC_ALL=C date -u '+%F %a, %d %b %Y')
 made=$(tr -d '\r' < "$work/headers.txt" | sed -n 's/^[Dd]ate: //p')
 if [[ "$made" != "$today "* ]]; then
