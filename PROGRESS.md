@@ -1,5 +1,6 @@
 # Progress
-Now: S06, not started
+Now: S06, built on `slice/S06` and blocked: three reviews, and none passed. The first one found that no test noticed when creating or approving was no longer one transaction. The second one found that no test noticed when a name in the stored assessment changed. The third one found that the error of a broken row could quote the stored value and did not always name its column. All of it is repaired, but no reviewer has seen the last repair.
+Waiting for Tommy: a fourth review of S06, or the merge without one.
 
 | Slice | Date | Commit | Decisions |
 | --- | --- | --- | --- |
