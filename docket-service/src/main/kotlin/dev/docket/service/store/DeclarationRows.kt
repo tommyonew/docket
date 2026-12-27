@@ -2,10 +2,42 @@ package dev.docket.service.store
 
 import dev.docket.domain.declaration.Declaration
 import dev.docket.domain.declaration.DeclarationId
+import dev.docket.domain.declaration.DeclarationSnapshot
 import dev.docket.domain.declaration.Draft
+import dev.docket.domain.declaration.Mrn
+import dev.docket.domain.declaration.State
+import dev.docket.domain.declaration.toDeclaration
+import dev.docket.domain.declaration.toSnapshot
 import org.springframework.jdbc.core.simple.JdbcClient
 import org.springframework.stereotype.Repository
+import java.sql.ResultSet
 import java.time.Instant
+import kotlin.jvm.optionals.getOrNull
+
+private const val INSERT = """
+INSERT INTO declaration (id, request_id, state, version, invoice, approvals)
+VALUES (:id, :requestId, :state, :version, :invoice, :approvals)
+ON CONFLICT (request_id) DO NOTHING
+"""
+
+private const val UPDATE = """
+UPDATE declaration
+SET state = :state, version = version + 1, approvals = :approvals, reasons = :reasons, assessment = :assessment,
+    lrn = :lrn, filed_at = :filedAt, mrn = :mrn, accepted_at = :acceptedAt, released_at = :releasedAt,
+    problems = :problems
+WHERE id = :id AND version = :version
+"""
+
+private const val SELECT = """
+SELECT id, state, version, invoice, approvals, reasons, assessment, lrn, filed_at, mrn, accepted_at, released_at,
+       problems
+FROM declaration
+"""
+
+private const val INSERT_HISTORY = """
+INSERT INTO history (declaration_id, version, state, actor, at)
+VALUES (:id, :version, :state, :actor, :at)
+"""
 
 /** A declaration and the version that was read. A change is only stored while the row still has this version. */
 data class Stored(val declaration: Declaration, val version: Int)
@@ -16,15 +48,87 @@ data class Stored(val declaration: Declaration, val version: Int)
  */
 @Repository
 class DeclarationRows(private val jdbc: JdbcClient) {
-    fun nextId(): DeclarationId = TODO("$jdbc")
+    fun nextId(): DeclarationId =
+        DeclarationId(jdbc.sql("SELECT nextval('declaration_id_seq')").query(Long::class.java).single())
 
     /** False when the request id is taken. Then nothing is stored. */
-    fun insert(draft: Draft, requestId: RequestId, by: Actor, at: Instant): Boolean = TODO("$draft $requestId $by $at")
+    fun insert(draft: Draft, requestId: RequestId, by: Actor, at: Instant): Boolean {
+        val row = draft.toSnapshot()
+        val inserted = jdbc.sql(INSERT)
+            .param("id", row.id.value)
+            .param("requestId", requestId.text)
+            .param("state", row.state.name)
+            .param("version", 1)
+            .json("invoice", row.invoice.toJson())
+            .json("approvals", row.approvals.mapValues { it.value.toJson() })
+            .update()
+        if (inserted == 0) return false
+        insertHistory(row, 1, by, at)
+        return true
+    }
 
-    fun find(id: DeclarationId): Stored? = TODO("$id")
+    fun find(id: DeclarationId): Stored? = jdbc.sql("$SELECT WHERE id = :id").param("id", id.value).stored()
 
-    fun find(requestId: RequestId): Stored? = TODO("$requestId")
+    fun find(requestId: RequestId): Stored? =
+        jdbc.sql("$SELECT WHERE request_id = :requestId").param("requestId", requestId.text).stored()
 
     /** False when someone else has changed the row since it was [seen]. Then nothing is stored. */
-    fun update(seen: Stored, next: Declaration, by: Actor, at: Instant): Boolean = TODO("$seen $next $by $at")
+    fun update(seen: Stored, next: Declaration, by: Actor, at: Instant): Boolean {
+        val row = next.toSnapshot()
+        val updated = jdbc.sql(UPDATE)
+            .param("id", row.id.value)
+            .param("version", seen.version)
+            .param("state", row.state.name)
+            .json("approvals", row.approvals.mapValues { it.value.toJson() })
+            .json("reasons", row.reasons?.map { it.toJson() })
+            .json("assessment", row.assessment?.toJson())
+            .param("lrn", row.lrn)
+            .time("filedAt", row.filedAt)
+            .param("mrn", row.mrn?.text)
+            .time("acceptedAt", row.acceptedAt)
+            .time("releasedAt", row.releasedAt)
+            .json("problems", row.problems)
+            .update()
+        if (updated == 0) return false
+        insertHistory(row, seen.version + 1, by, at)
+        return true
+    }
+
+    private fun insertHistory(row: DeclarationSnapshot, version: Int, by: Actor, at: Instant) {
+        jdbc.sql(INSERT_HISTORY)
+            .param("id", row.id.value)
+            .param("version", version)
+            .param("state", row.state.name)
+            .param("actor", by.name)
+            .time("at", at)
+            .update()
+    }
+
+    private fun JdbcClient.StatementSpec.stored(): Stored? =
+        query { row, _ -> Stored(row.toDeclaration(), row.getInt("version")) }.optional().getOrNull()
 }
+
+/** A wrong value in a row is not a wrong input of the caller, so it must not look like one. */
+private fun ResultSet.toDeclaration(): Declaration {
+    val id = getLong("id")
+    try {
+        return toSnapshot(DeclarationId(id)).toDeclaration()
+    } catch (broken: IllegalArgumentException) {
+        throw IllegalStateException("the row of declaration $id cannot be read: ${broken.message}", broken)
+    }
+}
+
+private fun ResultSet.toSnapshot(id: DeclarationId) = DeclarationSnapshot(
+    id = id,
+    state = State.valueOf(text("state")),
+    invoice = json<InvoiceJson>("invoice").toInvoice(),
+    approvals = json<Map<Int, ApprovalJson>>("approvals").mapValues { it.value.toApproval() },
+    reasons = jsonOrNull<List<ReasonJson>>("reasons")?.map { it.toReason() },
+    assessment = jsonOrNull<AssessmentJson>("assessment")?.toAssessment(),
+    lrn = textOrNull("lrn"),
+    filedAt = timeOrNull("filed_at"),
+    mrn = textOrNull("mrn")?.let(::Mrn),
+    acceptedAt = timeOrNull("accepted_at"),
+    releasedAt = timeOrNull("released_at"),
+    problems = jsonOrNull("problems"),
+)
