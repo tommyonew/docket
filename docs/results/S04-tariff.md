@@ -116,6 +116,41 @@ Tariff: https://www.trade-tariff.service.gov.uk/api/v2/commodities/6113000000, f
 Contains public sector information licensed under the Open Government Licence v3.0.
 ```
 
+## Another day than the day of the file
+
+Added on December 27, 2026. A file has only the measures of the day on which it was fetched. For a later day there is a warning:
+
+```text
+$ make explain CODE=6113001000 ORIGIN=US VALUE=1000 ON=2026-12-27
+6113001000: Of knitted or crocheted fabrics of heading 5906
+Goods worth £1,000.00 from US, on 2026-12-27
+
+Warning: the tariff may have changed since it was fetched on 2026-12-26, so this answer can be wrong.
+
+Value                                £1,000.00  from the invoice
+Share of transport                       £0.00  transport to the border, split over the lines by their value
+Customs value                        £1,000.00  value + share of transport
+Duty                                    £80.00  8% of the customs value, rounded to a whole penny with half a penny up, which is a choice of this project
+Share of costs after the border          £0.00  costs after the border, split in the same way
+VAT value                            £1,080.00  customs value + duty + share of costs after the border
+VAT                                    £216.00  20% of the VAT value, rounded to a whole penny with half a penny up, which is a choice of this project
+Duty and VAT together                  £296.00
+
+Not claimed, because only a person can say that it applies:
+- Suspension - goods for certain categories of ships, boats and other vessels and for drilling or production platforms
+- VAT zero rate (VATZ)
+
+Tariff: https://www.trade-tariff.service.gov.uk/api/v2/commodities/6113001000, fetched on 2026-12-26
+Contains public sector information licensed under the Open Government Licence v3.0.
+```
+
+An earlier day is refused, with exit code 2. After this line come the messages of Gradle and make about a program that failed:
+
+```text
+$ make explain CODE=6113001000 ORIGIN=US VALUE=1000 ON=2026-12-25
+There is no answer for 2026-12-25. The tariff file of 6113001000 was fetched on 2026-12-26, and measures that ended before then are not in it. Ask for 2026-12-26 or a later day.
+```
+
 ## How the first two results were made
 
 The table is the output of this `jq` program for each saved file:

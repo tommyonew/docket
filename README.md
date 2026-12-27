@@ -18,6 +18,8 @@ make explain CODE=7612100000 ORIGIN=US VALUE=8000 DOCS=Y053,Y956,Y976
 
 The answer has every amount with its reason. Duty is £480.00 and VAT is £1,696.00. It also lists the reliefs that nobody claimed, and the tariff file with its date.
 
+A tariff file has the measures of the day on which it was fetched. For a later day the answer has a warning that the tariff may have changed since then. An earlier day is refused, because measures that had ended by then are not in the file.
+
 Name only `Y053`, and there is no amount at all, only what a person must decide first:
 
 ```text
