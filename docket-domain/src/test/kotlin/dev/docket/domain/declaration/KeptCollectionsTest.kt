@@ -11,6 +11,7 @@ import dev.docket.domain.duty.entry
 import dev.docket.domain.duty.exampleB
 import dev.docket.domain.duty.tariff
 import dev.docket.domain.duty.vat
+import dev.docket.domain.tariff.DocumentCode
 import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.assertions.withClue
 import io.kotest.matchers.shouldBe
@@ -101,6 +102,17 @@ class KeptCollectionsTest {
         listOf(unclear, needsBroker.toSnapshot().toDeclaration()).forEach { made ->
             staysClosed(made.shouldBeInstanceOf<NeedsBroker>().reasons)
         }
+    }
+
+    /** A set of none or of one is often closed by itself, so these have two. */
+    @Test
+    fun `a cast does not open a set of documents`() {
+        val two = setOf(Y053, DocumentCode("C085"))
+        val approved = draft.approve(1, approval(CODE_A, two), TARIFF, DAY)
+        staysClosed(approved.approvals.getValue(1).documents)
+        val either = tariff(entry(CODE_A, baseDuty(60_000), vat(200_000), control(two)), exampleB)
+        val unclear = draft.approve(1, approval(CODE_A), either, DAY).shouldBeInstanceOf<NeedsBroker>()
+        staysClosed(unclear.reasons.single().shouldBeInstanceOf<Reason.DocumentMissing>().oneOf)
     }
 
     private fun staysClosed(collection: Collection<*>) {

@@ -17,7 +17,8 @@ private val expected = mapOf(
         List(3) { "UNRESOLVED_REFERENCE at refuse(problems)" } +
         List(2) { "UNRESOLVED_REFERENCE at accept(mrn, at)" } +
         List(2) { "UNRESOLVED_REFERENCE at release(at)" },
-    "ApproveAfterFiling.kt" to listOf("UNRESOLVED_REFERENCE at approve(1, approval, tariff, on)"),
+    "ApproveAfterFiling.kt" to List(4) { "UNRESOLVED_REFERENCE at approve(1, approval, tariff, on)" },
+    "FileTwice.kt" to List(4) { "UNRESOLVED_REFERENCE at file(at)" },
     "ChangeWithCopy.kt" to
         List(2) { "INVISIBLE_REFERENCE at copy(invoice = smaller)" } +
         List(5) { "INVISIBLE_REFERENCE at copy(assessment = cheaper)" },

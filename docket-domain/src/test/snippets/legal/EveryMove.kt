@@ -22,8 +22,16 @@ fun fromDraftToRelease(invoice: Invoice, approval: Approval, tariff: Tariff, on:
     val draft: Draft = newDraft(DeclarationId(1), invoice)
     return when (val open = draft.approve(1, approval, tariff, on)) {
         is Draft, is NeedsBroker -> wordFor(open.approve(1, approval, tariff, on))
-        is Ready -> wordFor(open.file(at).accept(Mrn("26GB00000000000009"), at).release(at))
+        is Ready -> afterFiling(open.file(at), at).joinToString { wordFor(it) }
     }
+}
+
+/** The office decides one or the other, so both start from the same declaration here. */
+fun afterFiling(filing: Filing, at: Instant): List<Declaration> {
+    val accepted: Accepted = filing.accept(Mrn("26GB00000000000009"), at)
+    val released: Released = accepted.release(at)
+    val refused: Refused = filing.refuse(listOf("Line 1 has no weight."))
+    return listOf(released, refused)
 }
 
 fun wordFor(declaration: Declaration): String = when (declaration) {
