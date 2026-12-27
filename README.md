@@ -11,10 +11,11 @@ Docket is going to be a small customs filing service in Kotlin and Spring Boot. 
 - **Explaining an amount.** `make explain` works out the duty and the VAT on one line of goods and gives the reason for each amount. It uses saved files of the real UK tariff for six commodity codes.
 - **Saying when a person must decide.** When a document is missing, a duty goes by weight, or a measure has no rule here, there is no amount. The answer says what a person must decide first.
 - **Duty rules for a whole invoice.** The code splits transport and other costs over several lines without losing a penny. So far only the tests use it with more than one line.
+- **The states of a declaration.** From draft to released, each state has only its own moves, so code that files a draft or accepts twice does not compile. A test runs the compiler on eleven wrong moves. So far only the tests use the states.
 
 ## Still to come
 
-- the states of a declaration, and a PostgreSQL database that keeps them
+- a PostgreSQL database that keeps the declarations
 - a gRPC API
 - the fake customs office, filing with it, and reading its notices
 - a demo that runs from the invoice to the release of the goods
