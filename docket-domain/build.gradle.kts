@@ -18,7 +18,7 @@ dependencies {
 tasks.test {
     // The structure tests read the source of every module, so a change in any of them runs the tests again.
     systemProperty("docket.root", rootDir.path)
-    inputs.files(fileTree(rootDir) { include("*/src/**/*.kt", "*/src/**/*.java") })
+    inputs.files(fileTree(rootDir) { include("*/src/**/*.kt", "*/src/**/*.java", "*/src/**/*.sql") })
         .withPathSensitivity(PathSensitivity.RELATIVE)
 }
 
