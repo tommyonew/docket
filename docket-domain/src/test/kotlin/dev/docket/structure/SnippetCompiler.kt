@@ -12,13 +12,16 @@ import kotlin.io.path.createTempDirectory
 
 private val diagnosticName = Regex("""^\[(\w+)]""")
 
-/** The names of the errors that the Kotlin compiler reports for one file, for example `NO_ELSE_IN_WHEN`. */
-internal fun compilerErrors(snippet: File): List<String> {
+/**
+ * The errors of every file in a folder, for example `UNRESOLVED_REFERENCE at file(at)`. A file without an error is not
+ * in the answer. The compiler runs once for the whole folder, because its start is the slow part.
+ */
+internal fun compilerErrors(folder: File): Map<String, List<String>> {
     val output = createTempDirectory("snippet").toFile()
     val arguments = K2JVMCompilerArguments().apply {
-        freeArgs = listOf(snippet.path)
+        freeArgs = listOf(folder.path)
         destination = output.path
-        // The snippet sees what the tests see: the compiled domain and the standard library.
+        // The snippets see what the tests see: the compiled domain and the standard library.
         classpath = System.getProperty("java.class.path")
         noStdlib = true
         noReflect = true
@@ -30,20 +33,23 @@ internal fun compilerErrors(snippet: File): List<String> {
     } finally {
         output.deleteRecursively()
     }
-    check(errors.hasErrors() == (exitCode != ExitCode.OK)) { "The compiler ended with $exitCode: ${errors.names}" }
-    return errors.names
+    check(errors.hasErrors() == (exitCode != ExitCode.OK)) { "The compiler ended with $exitCode: ${errors.byFile}" }
+    return errors.byFile
 }
 
 private class ErrorCollector : MessageCollector {
-    private val found = mutableListOf<String>()
-    val names: List<String> get() = found
+    private val found = mutableListOf<Pair<String, String>>()
+    val byFile: Map<String, List<String>> get() = found.groupBy({ it.first }, { it.second })
 
     override fun clear() = found.clear()
 
     override fun hasErrors(): Boolean = found.isNotEmpty()
 
     override fun report(severity: CompilerMessageSeverity, message: String, location: CompilerMessageSourceLocation?) {
+        if (!severity.isError) return
         // A message without a name, such as a crash of the compiler, stays as it is. So it never equals a name.
-        if (severity.isError) found += diagnosticName.find(message)?.groupValues?.get(1) ?: message
+        val name = diagnosticName.find(message)?.groupValues?.get(1) ?: message
+        val code = location?.lineContent?.drop(location.column - 1)
+        found += File(location?.path ?: "no file").name to "$name at $code"
     }
 }

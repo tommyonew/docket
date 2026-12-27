@@ -1,6 +1,5 @@
 # Progress
-Now: S05
-Waiting for Tommy: nothing
+Now: S05, built on `slice/S05` and waiting for its fourth review, which Tommy asked for. The first three did not pass. The first one found that a caller could change a filed declaration with its own lists. The second one found that no test had transport or costs. The third one found that no test noticed when the move `refuse` had another name or was hidden. All of it is repaired, but no reviewer has seen the last repair.
 
 | Slice | Date | Commit | Decisions |
 | --- | --- | --- | --- |
