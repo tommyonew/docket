@@ -63,11 +63,11 @@ class ExplainTest {
      * With --dry-run make shows its command and does not start Gradle. Its day comes from a date of this test,
      * which answers for UTC only, like the day in the tariff files.
      */
-    private fun make(vararg words: String): Run {
+    private fun make(vararg words: String, target: String = "explain"): Run {
         val date = programs.resolve("date")
         date.writeText("#!/bin/bash\n[[ \"$*\" == \"-u +%F\" ]] && echo 2031-02-03\n")
         date.toFile().setExecutable(true)
-        val process = ProcessBuilder(listOf("make", "--dry-run", "explain") + words)
+        val process = ProcessBuilder(listOf("make", "--dry-run", target) + words)
             .directory(File(System.getProperty("docket.root"))).redirectErrorStream(true)
         process.environment()["PATH"] = "$programs:${System.getenv("PATH")}"
         return process.start().let { Run(it.waitFor(), it.inputStream.bufferedReader().readText(), "") }
@@ -84,6 +84,17 @@ class ExplainTest {
     fun `without a day make asks for today in UTC`() {
         make("CODE=7612100000", "ORIGIN=US", "VALUE=8000").output shouldContain
             "'code=7612100000 origin=US value=8000 docs= on=2031-02-03'"
+    }
+
+    @Test
+    fun `make record passes the code on`() {
+        make("CODE=7612100000", target = "record").output shouldContain "tools/record-tariff.sh '7612100000'"
+    }
+
+    /** ON=$DAY is empty when DAY has no value. The program refuses it, and an answer for today would hide the mistake. */
+    @Test
+    fun `make does not turn an empty day into today`() {
+        make("CODE=7612100000", "ORIGIN=US", "VALUE=8000", "ON=").output shouldContain "docs= on='"
     }
 
     /** For make $1 is a variable without a value, and 500 pounds would be a wrong answer. */
