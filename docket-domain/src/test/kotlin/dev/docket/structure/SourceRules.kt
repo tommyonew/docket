@@ -17,7 +17,8 @@ private val systemClocks = Regex(
 
 /** Every time comes from the clock of the service, so that a test can move it. */
 private val databaseClocks = Regex(
-    """\bnow\s*\(|'now'|\bcurrent_(date|time)|\blocaltime|\b(clock|statement|transaction)_timestamp\b""",
+    """\b(now|timeofday)\s*\(|'(now|today|tomorrow|yesterday)'|\bcurrent_(date|time)|\blocaltime""" +
+        """|\b(clock|statement|transaction)_timestamp\b""",
     RegexOption.IGNORE_CASE,
 )
 
@@ -48,6 +49,10 @@ private val lengthRule = SourceRule("has more than $MAX_LINES lines", ::tooLong)
 
 private val databaseClockRule = SourceRule("reads the clock of the database", ::databaseClock)
 
+private val addressRule = SourceRule("has an internet address", ::internetAddress)
+
+private val sqlRules = listOf(databaseClockRule, addressRule, lengthRule)
+
 private val mainRules = listOf(
     // The other rules read Kotlin, so Java would pass them unread.
     SourceRule("is not Kotlin") { if (it.path.endsWith(".kt")) emptyList() else listOf(1) },
@@ -56,7 +61,7 @@ private val mainRules = listOf(
     SourceRule("uses runBlocking outside main", ::blockingOutsideMain),
     SourceRule("uses a binary fraction", ::binaryFraction),
     SourceRule("reads a system clock") { if (it.mayReadTheClock) emptyList() else systemClock(it) },
-    SourceRule("has an internet address", ::internetAddress),
+    addressRule,
     databaseClockRule,
     SourceRule("turns a row into a declaration") { if (it.mayReadRows) emptyList() else rowAsDeclaration(it) },
     lengthRule,
@@ -65,7 +70,7 @@ private val mainRules = listOf(
 /** Every break of a rule of SPEC.md 7.4 in this file, as "path:line what is wrong". */
 internal fun breaks(file: SourceFile): List<String> {
     val rules = when {
-        file.isSql -> listOf(databaseClockRule)
+        file.isSql -> sqlRules
         file.isMain -> mainRules
         else -> listOf(lengthRule)
     }
@@ -102,7 +107,7 @@ internal fun databaseClock(file: SourceFile): List<Int> =
 internal fun rowAsDeclaration(file: SourceFile): List<Int> = file.linesOf(Regex("""\btoDeclaration\b"""), file.code)
 
 internal fun internetAddress(file: SourceFile): List<Int> =
-    (file.linesOf(url, file.text) + file.linesOf(host, file.strings)).distinct().sorted()
+    (file.linesOf(url, file.text) + file.linesOf(host, if (file.isSql) file.text else file.strings)).distinct().sorted()
 
 internal fun tooLong(file: SourceFile): List<Int> {
     val lines = file.text.removeSuffix("\n").lines().size

@@ -10,6 +10,7 @@ import dev.docket.domain.declaration.toDeclaration
 import dev.docket.domain.declaration.toSnapshot
 import org.springframework.jdbc.core.simple.JdbcClient
 import org.springframework.stereotype.Repository
+import org.springframework.transaction.support.TransactionSynchronizationManager
 import java.sql.ResultSet
 import java.time.Instant
 import kotlin.jvm.optionals.getOrNull
@@ -42,10 +43,7 @@ VALUES (:id, :version, :state, :actor, :at)
 /** A declaration and the version that was read. A change is only stored while the row still has this version. */
 data class Stored(val declaration: Declaration, val version: Int)
 
-/**
- * The tables `declaration` and `history`. Every change of a declaration writes its history row too, so call this only
- * inside a transaction.
- */
+/** The tables `declaration` and `history`. Every change of a declaration writes its history row too. */
 @Repository
 class DeclarationRows(private val jdbc: JdbcClient) {
     fun nextId(): DeclarationId =
@@ -53,6 +51,7 @@ class DeclarationRows(private val jdbc: JdbcClient) {
 
     /** False when the request id is taken. Then nothing is stored. */
     fun insert(draft: Draft, requestId: RequestId, by: Actor, at: Instant): Boolean {
+        checkTransaction()
         val row = draft.toSnapshot()
         val inserted = jdbc.sql(INSERT)
             .param("id", row.id.value)
@@ -74,6 +73,7 @@ class DeclarationRows(private val jdbc: JdbcClient) {
 
     /** False when someone else has changed the row since it was [seen]. Then nothing is stored. */
     fun update(seen: Stored, next: Declaration, by: Actor, at: Instant): Boolean {
+        checkTransaction()
         val row = next.toSnapshot()
         val updated = jdbc.sql(UPDATE)
             .param("id", row.id.value)
@@ -106,6 +106,11 @@ class DeclarationRows(private val jdbc: JdbcClient) {
 
     private fun JdbcClient.StatementSpec.stored(): Stored? =
         query { row, _ -> Stored(row.toDeclaration(), row.getInt("version")) }.optional().getOrNull()
+}
+
+/** Without a transaction, an error after the first statement would leave a change that has no history. */
+private fun checkTransaction() = check(TransactionSynchronizationManager.isActualTransactionActive()) {
+    "a declaration is changed only inside a transaction"
 }
 
 /** A wrong value in a row is not a wrong input of the caller, so it must not look like one. */

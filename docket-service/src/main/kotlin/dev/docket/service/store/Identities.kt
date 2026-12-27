@@ -1,5 +1,7 @@
 package dev.docket.service.store
 
+import dev.docket.domain.duty.canBeStored
+
 private const val MAX_NAME = 64
 private val REQUEST_ID = Regex("[A-Za-z0-9_-]{1,64}")
 
@@ -15,7 +17,7 @@ value class RequestId(val text: String) {
 @JvmInline
 value class Actor(val name: String) {
     init {
-        require(name.isNotBlank() && name.length <= MAX_NAME && '\u0000' !in name) {
+        require(name.isNotBlank() && name.length <= MAX_NAME && name.canBeStored()) {
             "the history needs a name of 1 to $MAX_NAME characters"
         }
     }
