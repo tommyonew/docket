@@ -13,11 +13,11 @@ import java.time.temporal.ChronoUnit
 /** PostgreSQL keeps microseconds. A time with more would come back as another one. */
 internal fun Clock.now(): Instant = instant().truncatedTo(ChronoUnit.MICROS)
 
-internal inline fun <reified T : Any> StatementSpec.json(column: String, value: T?): StatementSpec =
-    param(column, value?.let { Json.encodeToString(it) }, Types.OTHER)
+internal inline fun <reified T : Any> StatementSpec.json(name: String, value: T?): StatementSpec =
+    param(name, value?.let { Json.encodeToString(it) }, Types.OTHER)
 
-internal fun StatementSpec.time(column: String, value: Instant?): StatementSpec =
-    param(column, value?.atOffset(ZoneOffset.UTC), Types.TIMESTAMP_WITH_TIMEZONE)
+internal fun StatementSpec.time(name: String, value: Instant?): StatementSpec =
+    param(name, value?.atOffset(ZoneOffset.UTC), Types.TIMESTAMP_WITH_TIMEZONE)
 
 /*
  * Trap T4: a column can be null although the Java type does not show it. So each of these says what it expects.

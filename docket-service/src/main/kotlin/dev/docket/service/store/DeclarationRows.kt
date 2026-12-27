@@ -15,6 +15,8 @@ import java.sql.ResultSet
 import java.time.Instant
 import kotlin.jvm.optionals.getOrNull
 
+private const val NEXT_ID = "SELECT nextval('declaration_id_seq')"
+
 private const val INSERT = """
 INSERT INTO declaration (id, request_id, state, version, invoice, approvals)
 VALUES (:id, :requestId, :state, :version, :invoice, :approvals)
@@ -46,8 +48,7 @@ data class Stored(val declaration: Declaration, val version: Int)
 /** The tables `declaration` and `history`. Every change of a declaration writes its history row too. */
 @Repository
 class DeclarationRows(private val jdbc: JdbcClient) {
-    fun nextId(): DeclarationId =
-        DeclarationId(jdbc.sql("SELECT nextval('declaration_id_seq')").query(Long::class.java).single())
+    fun nextId(): DeclarationId = DeclarationId(jdbc.sql(NEXT_ID).query(Long::class.java).single())
 
     /** False when the request id is taken. Then nothing is stored. */
     fun insert(draft: Draft, requestId: RequestId, by: Actor, at: Instant): Boolean {
@@ -105,7 +106,7 @@ class DeclarationRows(private val jdbc: JdbcClient) {
     }
 
     private fun JdbcClient.StatementSpec.stored(): Stored? =
-        query { row, _ -> Stored(row.toDeclaration(), row.getInt("version")) }.optional().getOrNull()
+        query { row, _ -> Stored(row.readDeclaration(), row.getInt("version")) }.optional().getOrNull()
 }
 
 /** Without a transaction, an error after the first statement would leave a change that has no history. */
@@ -114,16 +115,16 @@ private fun checkTransaction() = check(TransactionSynchronizationManager.isActua
 }
 
 /** A wrong value in a row is not a wrong input of the caller, so it must not look like one. */
-private fun ResultSet.toDeclaration(): Declaration {
+private fun ResultSet.readDeclaration(): Declaration {
     val id = getLong("id")
     try {
-        return toSnapshot(DeclarationId(id)).toDeclaration()
+        return readSnapshot(DeclarationId(id)).toDeclaration()
     } catch (broken: IllegalArgumentException) {
         throw IllegalStateException("the row of declaration $id cannot be read: ${broken.message}", broken)
     }
 }
 
-private fun ResultSet.toSnapshot(id: DeclarationId) = DeclarationSnapshot(
+private fun ResultSet.readSnapshot(id: DeclarationId) = DeclarationSnapshot(
     id = id,
     state = State.valueOf(text("state")),
     invoice = json<InvoiceJson>("invoice").toInvoice(),

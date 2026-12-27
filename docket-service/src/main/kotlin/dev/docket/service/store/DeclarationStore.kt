@@ -58,14 +58,14 @@ class DeclarationStore(
             when (val declaration = seen?.declaration) {
                 null -> ApproveResult.NoDeclaration
                 is Sent -> ApproveResult.AlreadyFiled(declaration)
-                is Open -> approve(seen, declaration, line, approval)
+                is Open -> approveOpen(seen, declaration, line, approval)
             }
         }
         if (result is ApproveResult.Approved) logState(result.declaration)
         return result
     }
 
-    private fun approve(seen: Stored, open: Open, line: Int, approval: Approval): ApproveResult {
+    private fun approveOpen(seen: Stored, open: Open, line: Int, approval: Approval): ApproveResult {
         if (open.invoice.lines.none { it.number == line }) return ApproveResult.NoSuchLine
         val now = clock.now()
         val next = open.approve(line, approval, tariff, now.day())
@@ -80,7 +80,7 @@ class DeclarationStore(
             when (val declaration = seen?.declaration) {
                 null -> FileResult.NoDeclaration
                 is Draft, is NeedsBroker -> FileResult.NotReady(declaration)
-                is Ready -> file(seen, declaration, confirmedTotal, by)
+                is Ready -> fileReady(seen, declaration, confirmedTotal, by)
                 is Sent -> filedBefore(declaration, confirmedTotal)
             }
         }
@@ -88,7 +88,7 @@ class DeclarationStore(
         return result
     }
 
-    private fun file(seen: Stored, ready: Ready, confirmedTotal: Pence, by: Actor): FileResult {
+    private fun fileReady(seen: Stored, ready: Ready, confirmedTotal: Pence, by: Actor): FileResult {
         val now = clock.now()
         val assessment = ready.assessment
         if (assessment.on != now.day()) return FileResult.OtherDay(assessment.on, now.day())
