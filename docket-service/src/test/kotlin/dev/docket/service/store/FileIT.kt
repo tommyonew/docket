@@ -13,7 +13,7 @@ import io.kotest.matchers.string.shouldContain
 import io.kotest.matchers.types.shouldBeInstanceOf
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Test
-import org.springframework.dao.DataAccessException
+import org.springframework.core.NestedRuntimeException
 import java.time.Duration
 import java.time.Instant
 
@@ -55,7 +55,8 @@ class FileIT : StoreIT() {
         plants.forEach { plant ->
             plantError(plant)
             withClue(plant) {
-                shouldThrow<DataAccessException> { store.file(id, TOTAL, ALEX) }.message shouldContain "planted"
+                val thrown = shouldThrow<NestedRuntimeException> { store.file(id, TOTAL, ALEX) }
+                thrown.mostSpecificCause.message shouldContain "planted"
                 store.find(id) shouldBe before
                 history(id).map { it.version } shouldBe listOf(1, 2, 3)
                 count("send_order") shouldBe 0
