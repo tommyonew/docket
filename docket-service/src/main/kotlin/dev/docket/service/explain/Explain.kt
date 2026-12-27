@@ -9,12 +9,12 @@ private const val USAGE = "Example: make explain CODE=7612100000 ORIGIN=US VALUE
 fun main(args: Array<String>) {
     when (val answered = answer(args.toList(), TariffReader(Path.of("tariff")))) {
         is Answer.Explained -> println(answered.text)
-
-        is Answer.Refused -> TODO()
-
-        is Answer.NotUnderstood -> {
-            System.err.println("${answered.why}\n$USAGE")
-            exitProcess(2)
-        }
+        is Answer.NotUnderstood -> stop("${answered.why}\n$USAGE")
+        is Answer.Refused -> stop(answered.why)
     }
+}
+
+private fun stop(why: String): Nothing {
+    System.err.println(why)
+    exitProcess(2)
 }

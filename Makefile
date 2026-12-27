@@ -12,8 +12,8 @@ test:
 verify: no-other-test-run test
 
 # make explain CODE=7612100000 ORIGIN=US VALUE=8000 DOCS=Y053,Y956,Y976
-# Reads the saved files only. The day is today, or ON=2026-12-26.
-TODAY := $(shell date +%F)
+# Reads the saved files only. The day is ON=2026-12-26, or today in UTC, like the day in the files.
+TODAY := $(shell date -u +%F)
 
 # What make cannot pass on would make the amount wrong, so it stops: VALUE=8 000 comes as VALUE=8 and a target 000.
 WORDS = CODE ORIGIN VALUE DOCS ON

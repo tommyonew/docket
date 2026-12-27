@@ -15,6 +15,7 @@ private const val LICENCE =
 /** The parts of the answer, with an empty line between them. */
 internal fun explanation(question: Question, entry: TariffEntry?, assessed: Assessed): String = buildList {
     add(goods(question, entry))
+    if (entry != null && question.on > entry.source.fetchedOn) add(mayHaveChanged(entry))
     when (assessed) {
         is Assessed.Done -> assessed.assessment.lines.forEach { line ->
             add(amounts(line))
@@ -27,6 +28,17 @@ internal fun explanation(question: Question, entry: TariffEntry?, assessed: Asse
     }
     if (entry != null) add("Tariff: ${entry.source.url}, fetched on ${entry.source.fetchedOn}\n$LICENCE")
 }.joinToString("\n\n")
+
+/** A file has the measures of the day on which it was fetched, so for an earlier day some can be missing. */
+internal fun tooEarly(question: Question, entry: TariffEntry): String {
+    val fetchedOn = entry.source.fetchedOn
+    return "There is no answer for ${question.on}. The tariff file of ${entry.code.digits} was fetched on " +
+        "$fetchedOn, and measures that ended before then are not in it. Ask for $fetchedOn or a later day."
+}
+
+private fun mayHaveChanged(entry: TariffEntry): String =
+    "Warning: the tariff may have changed since it was fetched on ${entry.source.fetchedOn}, " +
+        "so this answer can be wrong."
 
 private fun goods(question: Question, entry: TariffEntry?): String {
     val line = question.invoice.lines.single()

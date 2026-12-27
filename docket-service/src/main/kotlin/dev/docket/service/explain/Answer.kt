@@ -38,6 +38,7 @@ internal fun answer(words: List<String>, tariff: Tariff): Answer {
         return Answer.NotUnderstood(wrong.message.orEmpty())
     }
     val entry = tariff.find(question.approval.code)
+    if (entry != null && question.on < entry.source.fetchedOn) return Answer.Refused(tooEarly(question, entry))
     val assessed = assess(question.invoice, mapOf(1 to question.approval), { entry }, question.on)
     return Answer.Explained(explanation(question, entry, assessed))
 }
