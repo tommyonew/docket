@@ -7,6 +7,7 @@ import dev.docket.domain.declaration.Filing
 import dev.docket.domain.declaration.Mrn
 import dev.docket.domain.declaration.Open
 import dev.docket.domain.declaration.Ready
+import dev.docket.domain.declaration.Refused
 import dev.docket.domain.declaration.newDraft
 import dev.docket.domain.duty.Approval
 import dev.docket.domain.duty.Invoice
@@ -89,6 +90,7 @@ internal class EachState(id: DeclarationId) {
     val ready: Ready = halfApproved.approve(1, APPROVE_TUBES, TARIFF, DAY).shouldBeInstanceOf<Ready>()
     val filing: Filing = ready.file(NOW)
     val accepted: Accepted = filing.accept(MRN, NOW.plusSeconds(60))
+    val refused: Refused = filing.refuse(PROBLEMS)
 
     val all: List<Declaration> = listOf(
         draft,
@@ -98,6 +100,6 @@ internal class EachState(id: DeclarationId) {
         filing,
         accepted,
         accepted.release(NOW.plusSeconds(120)),
-        filing.refuse(PROBLEMS),
+        refused,
     )
 }

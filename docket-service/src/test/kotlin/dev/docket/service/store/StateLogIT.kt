@@ -47,5 +47,7 @@ class StateLogIT : StoreIT() {
         failsAsPlanted { store.approve(id, 1, APPROVE_TUBES) }
         failsAsPlanted { store.file(id, TOTAL, ALEX) }
         written.list.map { it.formattedMessage } shouldBe emptyList()
+        version(id) shouldBe 3
+        listOf("declaration", "history", "send_order").map(::count) shouldBe listOf(1, 3, 0)
     }
 }

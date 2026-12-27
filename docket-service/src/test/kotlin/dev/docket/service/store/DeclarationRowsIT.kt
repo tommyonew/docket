@@ -9,8 +9,6 @@ import dev.docket.domain.tariff.Origin
 import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.assertions.withClue
 import io.kotest.matchers.shouldBe
-import io.kotest.matchers.string.shouldContain
-import io.kotest.matchers.string.shouldNotContain
 import org.junit.jupiter.api.Test
 
 private val ID = DeclarationId(123)
@@ -84,17 +82,28 @@ class DeclarationRowsIT : DatabaseIT() {
     }
 
     @Test
-    fun `the error of a broken row names the declaration, and no product text and no person`() {
-        val brokenJson = listOf(
-            "invoice = jsonb_set(invoice, '{lines,0,description}', '[\"aluminium tubes\"]')",
-            "approvals = jsonb_set(approvals, '{1,approvedBy}', '[\"Alex Example\"]')",
+    fun `the error of a wrong value names the declaration and the column, and quotes nothing`() {
+        val wrongValues = listOf(
+            Triple(states.accepted, "invoice", """jsonb_set(invoice, '{lines,0,description}', '["aluminium"]')"""),
+            Triple(states.accepted, "invoice", """jsonb_set(invoice, '{lines,0,origin}', '"aluminium tubes"')"""),
+            Triple(states.accepted, "invoice", "jsonb_set(invoice, '{transportToBorderPence}', '-5')"),
+            Triple(states.accepted, "approvals", """jsonb_set(approvals, '{1,approvedBy}', '["Alex Example"]')"""),
+            Triple(states.accepted, "approvals", """jsonb_set(approvals, '{1,code}', '"Alex Example"')"""),
+            Triple(states.accepted, "assessment", """jsonb_set(assessment, '{on}', '"Alex Example"')"""),
+            Triple(states.accepted, "assessment", "jsonb_set(assessment, '{lines,0,dutyPence}', '-5')"),
+            Triple(states.accepted, "mrn", "'26gb00000000000009'"),
+            Triple(states.needsBroker, "reasons", """'[{"type":"Alex Example","line":1}]'"""),
+            Triple(states.needsBroker, "reasons", "jsonb_set(reasons, '{0,oneOf}', '[\"Alex Example\"]')"),
+            Triple(states.refused, "problems", """'[{"Alex Example":1}]'"""),
         )
-        brokenJson.forEach { broken ->
-            store(states.accepted)
-            jdbc.sql("UPDATE declaration SET $broken").update() shouldBe 1
-            val inTheLog = shouldThrow<IllegalStateException> { rows.find(ID) }.stackTraceToString()
-            inTheLog shouldContain "declaration 123"
-            listOf("alumin", "Alex").forEach { inTheLog shouldNotContain it }
+        wrongValues.forEach { (declaration, column, value) ->
+            store(declaration)
+            jdbc.sql("UPDATE declaration SET $column = $value").update() shouldBe 1
+            withClue(value) {
+                val thrown = shouldThrow<IllegalStateException> { rows.find(ID) }
+                thrown.message shouldBe "the column $column of declaration 123 cannot be read"
+                thrown.cause shouldBe null
+            }
             emptyTables()
         }
     }
