@@ -1,6 +1,5 @@
 package dev.docket.service.store
 
-import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
 import org.springframework.jdbc.core.simple.JdbcClient.StatementSpec
 import java.sql.ResultSet
@@ -28,17 +27,10 @@ internal fun ResultSet.text(column: String): String = textOrNull(column) ?: erro
 
 internal fun ResultSet.textOrNull(column: String): String? = getString(column)
 
-internal inline fun <reified T : Any> ResultSet.json(column: String): T = readJson(column, text(column))
+internal inline fun <reified T : Any> ResultSet.json(column: String): T = Json.decodeFromString(text(column))
 
 internal inline fun <reified T : Any> ResultSet.jsonOrNull(column: String): T? =
-    textOrNull(column)?.let { readJson(column, it) }
-
-/** The library quotes the row in its message, but no product text and no name may get into the log. */
-internal inline fun <reified T : Any> readJson(column: String, text: String): T = try {
-    Json.decodeFromString(text)
-} catch (_: SerializationException) {
-    throw IllegalArgumentException("$column has JSON that does not fit")
-}
+    textOrNull(column)?.let { Json.decodeFromString(it) }
 
 internal fun ResultSet.timeOrNull(column: String): Instant? {
     val time: OffsetDateTime? = getObject(column, OffsetDateTime::class.java)

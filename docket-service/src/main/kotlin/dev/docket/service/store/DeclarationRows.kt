@@ -119,27 +119,27 @@ private fun checkTransaction() = check(TransactionSynchronizationManager.isActua
     "a declaration is changed only inside a transaction"
 }
 
-/** A wrong value in a row is not a wrong input of the caller, so it must not look like one. */
-private fun ResultSet.readDeclaration(): Declaration {
-    val id = getLong("id")
-    try {
-        return readSnapshot(DeclarationId(id)).toDeclaration()
-    } catch (broken: IllegalArgumentException) {
-        throw IllegalStateException("the row of declaration $id cannot be read: ${broken.message}", broken)
-    }
-}
-
-private fun ResultSet.readSnapshot(id: DeclarationId) = DeclarationSnapshot(
-    id = id,
-    state = State.valueOf(text("state")),
-    invoice = json<InvoiceJson>("invoice").toInvoice(),
-    approvals = json<Map<Int, ApprovalJson>>("approvals").mapValues { it.value.toApproval() },
-    reasons = jsonOrNull<List<ReasonJson>>("reasons")?.map { it.toReason() },
-    assessment = jsonOrNull<AssessmentJson>("assessment")?.toAssessment(),
+private fun ResultSet.readDeclaration(): Declaration = DeclarationSnapshot(
+    id = DeclarationId(getLong("id")),
+    state = read("state") { State.valueOf(text(it)) },
+    invoice = read("invoice") { json<InvoiceJson>(it).toInvoice() },
+    approvals = read("approvals") { json<Map<Int, ApprovalJson>>(it).mapValues { (_, stored) -> stored.toApproval() } },
+    reasons = read("reasons") { jsonOrNull<List<ReasonJson>>(it)?.map(ReasonJson::toReason) },
+    assessment = read("assessment") { jsonOrNull<AssessmentJson>(it)?.toAssessment() },
     lrn = textOrNull("lrn"),
     filedAt = timeOrNull("filed_at"),
-    mrn = textOrNull("mrn")?.let(::Mrn),
+    mrn = read("mrn") { textOrNull(it)?.let(::Mrn) },
     acceptedAt = timeOrNull("accepted_at"),
     releasedAt = timeOrNull("released_at"),
-    problems = jsonOrNull("problems"),
-)
+    problems = read("problems") { jsonOrNull<List<String>>(it) },
+).toDeclaration()
+
+/**
+ * A wrong value in a row is not a wrong input of the caller, so it must not look like one. The first error is left out
+ * on purpose: it can quote the value, and no product text and no name may get into the log.
+ */
+private fun <T> ResultSet.read(column: String, value: (String) -> T): T = try {
+    value(column)
+} catch (_: IllegalArgumentException) {
+    error("the column $column of declaration ${getLong("id")} cannot be read")
+}

@@ -90,8 +90,9 @@ class DeclarationStore(
 
     private fun fileReady(seen: Stored, ready: Ready, confirmedTotal: Pence, by: Actor): FileResult {
         val now = clock.now()
+        val today = now.day()
         val assessment = ready.assessment
-        if (assessment.on != now.day()) return FileResult.OtherDay(assessment.on, now.day())
+        if (assessment.on != today) return FileResult.OtherDay(assessment.on, today)
         if (assessment.total != confirmedTotal) return FileResult.OtherTotal(assessment.total)
         val filing = ready.file(now)
         if (!declarations.update(seen, filing, by, now)) return FileResult.ChangedMeanwhile
