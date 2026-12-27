@@ -2,7 +2,7 @@
 
 Docket is going to be a small customs filing service in Kotlin and Spring Boot. The plan: it takes an invoice, works out UK import duty and VAT, files a declaration with a fake customs office, and follows it until the goods are released.
 
-**This is in progress.** The part that works out duty and VAT is done, and you can try it on the command line. There is no service to call yet, and nothing is filed or stored.
+**This is in progress.** The part that works out duty and VAT is done, and you can try it on the command line. The part that stores declarations is done too, but so far only the tests use it. There is no service to call yet, and nothing is sent to an office.
 
 **Docket will never file anything with a real authority.** The customs office will be a fake one, made for this project. Invoices, companies and people are invented.
 
@@ -11,11 +11,11 @@ Docket is going to be a small customs filing service in Kotlin and Spring Boot. 
 - **Explaining an amount.** `make explain` works out the duty and the VAT on one line of goods and gives the reason for each amount. It uses saved files of the real UK tariff for six commodity codes.
 - **Saying when a person must decide.** When a document is missing, a duty goes by weight, or a measure has no rule here, there is no amount. The answer says what a person must decide first.
 - **Duty rules for a whole invoice.** The code splits transport and other costs over several lines without losing a penny. So far only the tests use it with more than one line.
-- **The states of a declaration.** From draft to released, each state has only its own moves, so code that files a draft or accepts twice does not compile. A test runs the compiler on files with wrong moves. So far only the tests use the states.
+- **The states of a declaration.** From draft to released, each state has only its own moves, so code that files a draft or accepts twice does not compile. A test runs the compiler on files with wrong moves.
+- **Storing a declaration in PostgreSQL.** The same request twice gives one declaration. When two people change the same declaration, one of them gets nothing stored. Filing writes the new state, the order to send it and the history in one transaction, or nothing at all. The tables refuse a row that does not fit its state, whoever writes it. So far only the tests use the store.
 
 ## Still to come
 
-- a PostgreSQL database that keeps the declarations
 - a gRPC API
 - the fake customs office, filing with it, and reading its notices
 - a demo that runs from the invoice to the release of the goods
@@ -50,7 +50,9 @@ Tariff: https://www.trade-tariff.service.gov.uk/api/v2/commodities/7612100000, f
 Contains public sector information licensed under the Open Government Licence v3.0.
 ```
 
-`make test` runs every check there is today. It uses `jq`, which comes with macOS. Both commands need the network only the first time, when Gradle fetches itself and the libraries.
+`make test` runs every check that needs no Docker. It uses `jq`, which comes with macOS. Both commands need the network only the first time, when Gradle fetches itself and the libraries.
+
+`make verify` adds the tests with a real PostgreSQL. It needs a running Docker, for example [Colima](https://github.com/abiosoft/colima), and starts and removes its own container. When other containers are running, it stops and names them, because two test runs may not fit into the memory. If they only stand by, use `make verify BESIDE=yes`.
 
 `make record CODE=7612100000` asks the public tariff service for one code. It saves the answer in `tariff/` only when the service made that answer today, in UTC. The service often sends an older page from its cache. Then the command says so and saves nothing, and you can try again later.
 
