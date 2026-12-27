@@ -74,6 +74,8 @@ internal fun binaryFraction(file: SourceFile): List<Int> =
 
 internal fun systemClock(file: SourceFile): List<Int> = file.linesOf(systemClocks, file.code)
 
+internal fun databaseClock(file: SourceFile): List<Int> = TODO("$file")
+
 internal fun internetAddress(file: SourceFile): List<Int> =
     (file.linesOf(url, file.text) + file.linesOf(host, file.strings)).distinct().sorted()
 

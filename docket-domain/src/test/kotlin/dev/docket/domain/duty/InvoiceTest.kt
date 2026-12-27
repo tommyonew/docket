@@ -40,7 +40,17 @@ class InvoiceTest {
     }
 
     @Test
-    fun `an approval has the name of a person`() {
+    fun `an approval has the name of a person with 1 to 64 characters`() {
+        shouldNotThrowAny { Approval(CODE_A, emptySet(), "x".repeat(64)) }
         shouldThrow<IllegalArgumentException> { Approval(CODE_A, emptySet(), " ") }
+        shouldThrow<IllegalArgumentException> { Approval(CODE_A, emptySet(), "x".repeat(65)) }
+    }
+
+    @Test
+    fun `no text has the character that PostgreSQL cannot keep`() {
+        val valid = invoice(line(1, 100))
+        shouldThrow<IllegalArgumentException> { valid.copy(reference = "INV\u0000") }
+        shouldThrow<IllegalArgumentException> { valid.lines.single().copy(description = "tubes\u0000") }
+        shouldThrow<IllegalArgumentException> { Approval(CODE_A, emptySet(), "Alex\u0000") }
     }
 }

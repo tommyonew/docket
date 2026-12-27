@@ -111,6 +111,46 @@ class SourceRulesTest {
     }
 
     @Test
+    fun `the clock of the database is found in SQL`() {
+        val file = planted(
+            """
+            // now() in a comment
+            val a = "UPDATE notice SET received_at = now()"
+            val b = "SELECT CURRENT_TIMESTAMP"
+            val c = "WHERE day = current_date"
+            val d = "SELECT clock_timestamp()"
+            val e = "SELECT localtimestamp"
+            val f = "VALUES ('now')"
+            val g = "WHERE next_try_at <= :now AND (leased_until <= :now)"
+            val h = now()
+            """,
+        )
+        databaseClock(file) shouldBe (2..7).toList()
+    }
+
+    @Test
+    fun `the clock of the database is found in a migration`() {
+        val migration = SourceFile(
+            "docket-service/src/main/resources/db/migration/V9__planted.sql",
+            """
+            -- No column has DEFAULT now().
+            CREATE TABLE a (at TIMESTAMPTZ NOT NULL DEFAULT now()); -- not now()
+            CREATE TABLE b (at TIMESTAMPTZ NOT NULL);
+            """.trimIndent(),
+        )
+        breaks(migration) shouldBe listOf("${migration.path}:2 reads the clock of the database")
+    }
+
+    @Test
+    fun `only the store turns a row into a declaration`() {
+        val code = "// toDeclaration in a comment\nval declaration = row.toDeclaration()\n"
+        val inStore = "docket-service/src/main/kotlin/dev/docket/service/store/DeclarationRows.kt"
+        val inApi = "docket-service/src/main/kotlin/dev/docket/service/grpc/Mapping.kt"
+        breaks(SourceFile(inStore, code)).shouldBeEmpty()
+        breaks(SourceFile(inApi, code)) shouldBe listOf("$inApi:2 turns a row into a declaration")
+    }
+
+    @Test
     fun `an internet address is found`() {
         val file = planted(
             """
@@ -165,6 +205,8 @@ class SourceRulesTest {
             val d = 0.06
             val e = Instant.now()
             val f = "http://office"
+            val g = "SELECT now()"
+            val h = row.toDeclaration()
             """,
         )
         val long = SourceFile("fake-office/src/main/kotlin/Long.kt", "val a = 1\n".repeat(301))
@@ -177,6 +219,8 @@ class SourceRulesTest {
             "docket-service/src/main/kotlin/Planted.kt:4 uses a binary fraction",
             "docket-service/src/main/kotlin/Planted.kt:5 reads a system clock",
             "docket-service/src/main/kotlin/Planted.kt:6 has an internet address",
+            "docket-service/src/main/kotlin/Planted.kt:7 reads the clock of the database",
+            "docket-service/src/main/kotlin/Planted.kt:8 turns a row into a declaration",
             "fake-office/src/main/kotlin/Long.kt:301 has more than 300 lines",
             "fake-office/src/test/kotlin/LongTest.kt:301 has more than 300 lines",
             "fake-office/src/main/java/Planted.java:1 is not Kotlin",
@@ -184,8 +228,9 @@ class SourceRulesTest {
     }
 
     @Test
-    fun `Kotlin and Java of main code and tests are read`(@TempDir root: File) {
-        val sources = listOf("a/src/main/kotlin/A.kt", "a/src/main/java/B.java", "b/src/test/kotlin/C.kt")
+    fun `Kotlin, Java and SQL of main code and tests are read`(@TempDir root: File) {
+        val kotlin = listOf("a/src/main/kotlin/A.kt", "b/src/test/kotlin/C.kt")
+        val sources = kotlin + listOf("a/src/main/java/B.java", "a/src/main/resources/db/D.sql")
         (sources + "b/build/generated/D.kt").forEach { root.resolve(it).apply { parentFile.mkdirs() }.writeText("") }
         projectFiles(root).map { it.path } shouldContainExactlyInAnyOrder sources
     }
