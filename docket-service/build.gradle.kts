@@ -10,8 +10,15 @@ plugins {
 dependencies {
     implementation(platform(SpringBootPlugin.BOM_COORDINATES))
     implementation(libs.spring.boot.starter)
+    implementation(libs.spring.boot.starter.jdbc)
+    implementation(libs.spring.boot.starter.flyway)
     implementation(libs.kotlinx.serialization.json)
     implementation(project(":docket-domain"))
+    runtimeOnly(libs.flyway.postgresql)
+    runtimeOnly(libs.postgresql)
+
+    testImplementation(libs.postgresql)
+    testImplementation(libs.testcontainers.postgresql)
 }
 
 springBoot {
@@ -28,7 +35,19 @@ tasks.register<JavaExec>("explain") {
     defaultCharacterEncoding = "UTF-8"
 }
 
+// The tests with a real PostgreSQL. They need Docker, so `make verify` runs them and `make test` does not.
+tasks.register<Test>("integrationTest") {
+    group = "verification"
+    description = "Runs the tests *IT against a PostgreSQL in Docker."
+    testClassesDirs = sourceSets.test.get().output.classesDirs
+    classpath = sourceSets.test.get().runtimeClasspath
+    filter { includeTestsMatching("*IT") }
+    systemProperty("docket.root", rootDir.path)
+    shouldRunAfter(tasks.test)
+}
+
 tasks.test {
+    filter { excludeTestsMatching("*IT") }
     // Some tests read the saved tariff files, or run make and the script, so a change there runs them again.
     systemProperty("docket.root", rootDir.path)
     inputs.files(fileTree(rootDir) { include("tariff/**", "tools/**", "Makefile") })

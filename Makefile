@@ -8,8 +8,12 @@ export JAVA_HOME
 test:
 	./gradlew ktlintCheck test koverVerify
 
-# The gate of a slice. S06 adds the integration tests.
-verify: no-other-test-run test
+# The gate of a slice: everything, also the tests with a real PostgreSQL. Testcontainers does not read the context of
+# Docker by itself, and with Colima the socket has another place inside its machine.
+verify: no-other-test-run
+	DOCKER_HOST="$${DOCKER_HOST:-$$(docker context inspect --format '{{.Endpoints.docker.Host}}')}" \
+	TESTCONTAINERS_DOCKER_SOCKET_OVERRIDE=/var/run/docker.sock \
+	./gradlew ktlintCheck test integrationTest koverVerify
 
 # make explain CODE=7612100000 ORIGIN=US VALUE=8000 DOCS=Y053,Y956,Y976
 # Reads the saved files only. The day is ON=2026-12-26, or today in UTC, like the day in the files.
@@ -32,8 +36,11 @@ explain:
 record:
 	@tools/record-tariff.sh '$(CODE)'
 
-# Two test runs do not fit into the memory of the Mac mini.
+# Two test runs do not fit into the memory of the Mac mini, and a container does not say whether a test uses it. So any
+# container stops this, and make verify BESIDE=yes is for containers that only stand by.
 no-other-test-run:
-	@if [ -n "$$(docker ps --quiet --filter label=org.testcontainers=true 2>/dev/null)" ]; then \
-		echo "Another test run has containers open. Start make verify again when it is done." >&2; exit 1; \
+	@running="$$(docker ps --format '{{.Names}}')" || { echo "Docker does not answer. Is Colima running?" >&2; exit 1; }; \
+	if [ -n "$$running" ] && [ "$(BESIDE)" != yes ]; then \
+		echo "These containers are running:" $$running >&2; \
+		echo "Wait until no test needs them. If they only stand by, use make verify BESIDE=yes" >&2; exit 1; \
 	fi
