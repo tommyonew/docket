@@ -121,11 +121,13 @@ class SourceRulesTest {
             val d = "SELECT clock_timestamp()"
             val e = "SELECT localtimestamp"
             val f = "VALUES ('now')"
-            val g = "WHERE next_try_at <= :now AND (leased_until <= :now)"
-            val h = now()
+            val g = "SELECT timeofday()"
+            val h = "WHERE day < 'today' OR day = 'Tomorrow' OR day = 'yesterday'"
+            val i = "WHERE next_try_at <= :now AND (leased_until <= :now)"
+            val j = now()
             """,
         )
-        databaseClock(file) shouldBe (2..7).toList()
+        databaseClock(file) shouldBe (2..9).toList()
     }
 
     @Test
@@ -139,6 +141,14 @@ class SourceRulesTest {
             """.trimIndent(),
         )
         breaks(migration) shouldBe listOf("${migration.path}:2 reads the clock of the database")
+    }
+
+    @Test
+    fun `a migration has no internet address and at most 300 lines`() {
+        val path = "docket-service/src/main/resources/db/migration/V9__planted.sql"
+        val addresses = "INSERT INTO a VALUES ('https://office');\nINSERT INTO a VALUES ('api.zoll.de');\n"
+        breaks(SourceFile(path, addresses)) shouldBe (1..2).map { "$path:$it has an internet address" }
+        breaks(SourceFile(path, "SELECT 1;\n".repeat(301))) shouldBe listOf("$path:301 has more than 300 lines")
     }
 
     @Test

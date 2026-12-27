@@ -2,12 +2,12 @@ package dev.docket.service.store
 
 import dev.docket.domain.declaration.DeclarationId
 import dev.docket.domain.duty.Approval
-import dev.docket.domain.tariff.CommodityCode
 import dev.docket.domain.tariff.Tariff
-import dev.docket.domain.tariff.TariffEntry
+import io.kotest.assertions.throwables.shouldThrow
+import io.kotest.matchers.string.shouldContain
 import io.kotest.matchers.types.shouldBeInstanceOf
-import org.springframework.jdbc.support.JdbcTransactionManager
-import org.springframework.transaction.support.TransactionTemplate
+import org.junit.jupiter.api.AfterEach
+import org.springframework.core.NestedRuntimeException
 import java.time.Clock
 import java.time.Instant
 import java.time.ZoneId
@@ -38,10 +38,8 @@ abstract class StoreIT : DatabaseIT() {
     protected val store = DeclarationStore(
         DeclarationRows(jdbc),
         SendOrderRows(jdbc),
-        TransactionTemplate(JdbcTransactionManager(Database.dataSource)),
-        object : Tariff {
-            override fun find(code: CommodityCode): TariffEntry? = TARIFF.find(code).also { whileAssessing() }
-        },
+        transactions,
+        Tariff { code -> TARIFF.find(code).also { whileAssessing() } },
         clock,
     )
 
@@ -56,6 +54,23 @@ abstract class StoreIT : DatabaseIT() {
 
     protected fun approve(id: DeclarationId, line: Int, approval: Approval) =
         store.approve(id, line, approval).shouldBeInstanceOf<ApproveResult.Approved>().declaration
+
+    @AfterEach
+    fun removePlantedError() {
+        jdbc.sql("DROP FUNCTION IF EXISTS planted() CASCADE").update()
+    }
+
+    protected fun plantError(trigger: String) {
+        jdbc.sql(
+            "CREATE FUNCTION planted() RETURNS trigger LANGUAGE plpgsql AS 'BEGIN RAISE EXCEPTION ''planted''; END'",
+        ).update()
+        jdbc.sql("CREATE $trigger FOR EACH ROW EXECUTE FUNCTION planted()").update()
+    }
+
+    /** A failed statement and a failed commit are different exceptions of Spring. */
+    protected fun failsAsPlanted(change: () -> Unit) {
+        shouldThrow<NestedRuntimeException> { change() }.mostSpecificCause.message shouldContain "planted"
+    }
 
     /** Another person at the same time, so with a connection and a transaction of their own. */
     protected fun <T> elsewhere(work: () -> T): T = CompletableFuture.supplyAsync(work).get()

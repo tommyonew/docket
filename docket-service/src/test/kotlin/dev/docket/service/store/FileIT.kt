@@ -4,27 +4,18 @@ import dev.docket.domain.declaration.DeclarationId
 import dev.docket.domain.declaration.Filing
 import dev.docket.domain.declaration.Ready
 import dev.docket.domain.money.Pence
-import dev.docket.service.office.DeclarationMessage
-import dev.docket.service.office.toMessage
-import io.kotest.assertions.throwables.shouldThrow
+import dev.docket.service.office.officeMessage
 import io.kotest.assertions.withClue
 import io.kotest.matchers.shouldBe
-import io.kotest.matchers.string.shouldContain
 import io.kotest.matchers.types.shouldBeInstanceOf
-import org.junit.jupiter.api.AfterEach
+import kotlinx.serialization.json.Json
 import org.junit.jupiter.api.Test
-import org.springframework.core.NestedRuntimeException
 import java.time.Duration
 import java.time.Instant
 
 private val ONE_DAY = Duration.ofDays(1)
 
 class FileIT : StoreIT() {
-    @AfterEach
-    fun removePlantedErrors() {
-        jdbc.sql("DROP FUNCTION IF EXISTS planted() CASCADE").update()
-    }
-
     @Test
     fun `filing writes the declaration, the send order and the history together`() {
         val id = ready()
@@ -34,11 +25,11 @@ class FileIT : StoreIT() {
         store.find(id) shouldBe filing
         history(id).last() shouldBe Change(4, "FILING", "Kim Sample", NOW.plusSeconds(60))
         val order = jdbc.sql("SELECT * FROM send_order").query { row, _ ->
-            row.json<DeclarationMessage>("body") shouldBe filing.toMessage()
+            Json.parseToJsonElement(row.text("body")) shouldBe officeMessage("DK000000000001")
             row.timeOrNull("next_try_at") shouldBe NOW.plusSeconds(60)
             listOf("lrn", "status", "attempts", "first_sent_at", "leased_until", "last_problem").map(row::textOrNull)
         }
-        order.single() shouldBe listOf(filing.lrn.text, "WAITING", "0", null, null, null)
+        order.single() shouldBe listOf("DK000000000001", "WAITING", "0", null, null, null)
     }
 
     @Test
@@ -55,13 +46,12 @@ class FileIT : StoreIT() {
         plants.forEach { plant ->
             plantError(plant)
             withClue(plant) {
-                val thrown = shouldThrow<NestedRuntimeException> { store.file(id, TOTAL, ALEX) }
-                thrown.mostSpecificCause.message shouldContain "planted"
+                failsAsPlanted { store.file(id, TOTAL, ALEX) }
                 store.find(id) shouldBe before
                 history(id).map { it.version } shouldBe listOf(1, 2, 3)
                 count("send_order") shouldBe 0
             }
-            removePlantedErrors()
+            removePlantedError()
         }
         store.file(id, TOTAL, ALEX).shouldBeInstanceOf<FileResult.Filed>()
     }
@@ -134,12 +124,5 @@ class FileIT : StoreIT() {
         store.find(id).shouldBeInstanceOf<Ready>()
         version(id) shouldBe 3
         count("send_order") shouldBe 0
-    }
-
-    private fun plantError(trigger: String) {
-        jdbc.sql(
-            "CREATE FUNCTION planted() RETURNS trigger LANGUAGE plpgsql AS 'BEGIN RAISE EXCEPTION ''planted''; END'",
-        ).update()
-        jdbc.sql("CREATE $trigger FOR EACH ROW EXECUTE FUNCTION planted()").update()
     }
 }

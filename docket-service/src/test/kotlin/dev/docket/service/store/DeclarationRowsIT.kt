@@ -34,7 +34,7 @@ class DeclarationRowsIT : DatabaseIT() {
     fun `a text comes back with every character`() {
         val text = "Tüben \"8 mm\", 鋁管 \uD83D\uDCE6 \\u0041 :name ?\n\t'); DROP TABLE history; --"
         val invoice = INVOICE.copy(reference = text, lines = listOf(InvoiceLine(1, text, Pence(1), Origin("CN"))))
-        rows.insert(newDraft(ID, invoice), REQUEST, ALEX, NOW) shouldBe true
+        inTransaction { rows.insert(newDraft(ID, invoice), REQUEST, ALEX, NOW) } shouldBe true
         rows.find(ID)?.declaration?.invoice shouldBe invoice
     }
 
@@ -42,9 +42,19 @@ class DeclarationRowsIT : DatabaseIT() {
     fun `a change of an older version stores nothing`() {
         store(states.ready)
         val before = rows.find(ID)
-        rows.update(Stored(states.draft, version = 1), states.halfApproved, ALEX, NOW) shouldBe false
+        inTransaction { rows.update(Stored(states.draft, version = 1), states.halfApproved, ALEX, NOW) } shouldBe false
         rows.find(ID) shouldBe before
         count("history") shouldBe 2
+    }
+
+    @Test
+    fun `nothing is written outside a transaction`() {
+        shouldThrow<IllegalStateException> { rows.insert(newDraft(ID, INVOICE), REQUEST, ALEX, NOW) }
+        count("declaration") shouldBe 0
+        store(states.ready)
+        val before = rows.find(ID)
+        shouldThrow<IllegalStateException> { rows.update(Stored(states.ready, 2), states.filing, ALEX, NOW) }
+        rows.find(ID) shouldBe before
     }
 
     @Test
@@ -73,7 +83,9 @@ class DeclarationRowsIT : DatabaseIT() {
 
     /** As version 2, after a draft with version 1. */
     private fun store(declaration: Declaration) {
-        rows.insert(newDraft(ID, INVOICE), REQUEST, ALEX, NOW) shouldBe true
-        rows.update(Stored(newDraft(ID, INVOICE), version = 1), declaration, ALEX, NOW) shouldBe true
+        inTransaction { rows.insert(newDraft(ID, INVOICE), REQUEST, ALEX, NOW) } shouldBe true
+        inTransaction { rows.update(Stored(newDraft(ID, INVOICE), 1), declaration, ALEX, NOW) } shouldBe true
     }
+
+    private fun inTransaction(change: () -> Boolean): Boolean? = transactions.execute { change() }
 }

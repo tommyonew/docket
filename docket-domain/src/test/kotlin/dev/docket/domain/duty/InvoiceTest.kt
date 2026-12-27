@@ -53,4 +53,13 @@ class InvoiceTest {
         shouldThrow<IllegalArgumentException> { valid.lines.single().copy(description = "tubes\u0000") }
         shouldThrow<IllegalArgumentException> { Approval(CODE_A, emptySet(), "Alex\u0000") }
     }
+
+    @Test
+    fun `no text has half of a surrogate pair`() {
+        val valid = invoice(line(1, 100))
+        shouldNotThrowAny { valid.copy(reference = "INV \uD83D\uDCE6") }
+        shouldThrow<IllegalArgumentException> { valid.copy(reference = "INV \uD83D") }
+        shouldThrow<IllegalArgumentException> { valid.lines.single().copy(description = "\uDCE6 tubes") }
+        shouldThrow<IllegalArgumentException> { Approval(CODE_A, emptySet(), "Alex \uD83D") }
+    }
 }

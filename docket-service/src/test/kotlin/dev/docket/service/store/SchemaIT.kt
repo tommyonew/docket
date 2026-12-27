@@ -12,7 +12,7 @@ import org.springframework.dao.DataIntegrityViolationException
 /** The columns of a row, each with its value as SQL. A column that is not named stays empty. */
 private typealias Row = Map<String, String>
 
-private val AT = "'2026-12-27T10:00:00Z'"
+private const val AT = "'2026-12-27T10:00:00Z'"
 private val DRAFT: Row =
     mapOf("id" to "1", "request_id" to "'r-1'", "state" to "'DRAFT'", "version" to "1") +
         mapOf("invoice" to "'{}'", "approvals" to "'{}'")

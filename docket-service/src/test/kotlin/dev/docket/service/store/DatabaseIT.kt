@@ -5,6 +5,8 @@ import com.zaxxer.hikari.HikariDataSource
 import org.flywaydb.core.Flyway
 import org.junit.jupiter.api.BeforeEach
 import org.springframework.jdbc.core.simple.JdbcClient
+import org.springframework.jdbc.support.JdbcTransactionManager
+import org.springframework.transaction.support.TransactionTemplate
 import org.testcontainers.postgresql.PostgreSQLContainer
 
 private const val MEMORY = 256L * 1024 * 1024
@@ -32,6 +34,7 @@ internal object Database {
 /** Every test starts with empty tables. */
 abstract class DatabaseIT {
     protected val jdbc = JdbcClient.create(Database.dataSource)
+    protected val transactions = TransactionTemplate(JdbcTransactionManager(Database.dataSource))
 
     @BeforeEach
     fun emptyTables() {

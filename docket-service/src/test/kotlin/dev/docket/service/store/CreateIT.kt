@@ -23,6 +23,16 @@ class CreateIT : StoreIT() {
     }
 
     @Test
+    fun `a new declaration is not stored when its history row fails, and the same request works later`() {
+        plantError("TRIGGER planted BEFORE INSERT ON history")
+        failsAsPlanted { store.create(RequestId("r-1"), INVOICE, ALEX) }
+        count("declaration") shouldBe 0
+        removePlantedError()
+        created()
+        count("history") shouldBe 1
+    }
+
+    @Test
     fun `the same request twice gives one declaration`() {
         created()
         store.create(RequestId("r-1"), INVOICE, Actor("Kim Sample")) shouldBe

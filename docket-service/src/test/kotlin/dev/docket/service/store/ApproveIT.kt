@@ -31,6 +31,17 @@ class ApproveIT : StoreIT() {
     }
 
     @Test
+    fun `an approval is not stored when its history row fails`() {
+        val id = created()
+        val before = store.find(id)
+        plantError("TRIGGER planted BEFORE INSERT ON history")
+        failsAsPlanted { store.approve(id, 1, APPROVE_TUBES) }
+        store.find(id) shouldBe before
+        version(id) shouldBe 1
+        count("history") shouldBe 1
+    }
+
+    @Test
     fun `the assessment is of the day in UTC`() {
         val id = created()
         approve(id, 2, APPROVE_GARMENTS)
