@@ -43,6 +43,8 @@ tasks.register<Test>("integrationTest") {
     classpath = sourceSets.test.get().runtimeClasspath
     filter { includeTestsMatching("*IT") }
     systemProperty("docket.root", rootDir.path)
+    // Gradle cannot see the database, so it must not take an earlier green run for an answer.
+    outputs.upToDateWhen { false }
     shouldRunAfter(tasks.test)
 }
 
