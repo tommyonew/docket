@@ -1,12 +1,15 @@
 package dev.docket.service.store
 
-import dev.docket.domain.declaration.DeclarationId
+import dev.docket.domain.duty.Assessment
+import dev.docket.domain.duty.LineAssessment
 import dev.docket.domain.duty.Reason
+import dev.docket.domain.duty.Step
+import dev.docket.domain.money.Pence
 import dev.docket.domain.tariff.DocumentCode
+import dev.docket.domain.tariff.TariffSource
 import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.matchers.shouldBe
 import kotlinx.serialization.json.Json
-import kotlinx.serialization.json.jsonObject
 import org.junit.jupiter.api.Test
 
 /** The JSON is typed in, because stored rows have it. When one of these tests fails, old rows need a migration. */
@@ -30,17 +33,26 @@ class StoredJsonTest {
 
     @Test
     fun `an assessment has this JSON, and comes back equal`() {
-        val assessment = EachState(DeclarationId(1)).ready.assessment
-        val garments = """{"line":2,"code":"6113009000","customsValuePence":210000,"dutyPence":25200,
-            "vatValuePence":237600,"vatPence":47520,"reliefsNotClaimed":[],
-            "source":{"url":"invented/6113009000","fetchedOn":"2026-12-26","sha256":"abc"}}"""
-        val json = assessment.toJson()
-        json.on shouldBe "2026-12-27"
-        json.lines.map { it.reliefsNotClaimed } shouldBe listOf(listOf("measure 117"), emptyList())
-        json.lines.last().steps.first() shouldBe StepJson("Value", 200_000, "from the invoice")
-        val line = Json.encodeToJsonElement(LineAssessmentJson.serializer(), json.lines.last()).jsonObject
-        line - "steps" shouldBe Json.parseToJsonElement(garments)
-        Json.decodeFromString<AssessmentJson>(Json.encodeToString(json)).toAssessment() shouldBe assessment
+        val line = LineAssessment(
+            line = 1,
+            code = TUBES,
+            customsValue = Pence(840_000),
+            duty = Pence(50_400),
+            vatValue = Pence(900_000),
+            vat = Pence(180_000),
+            steps = listOf(Step("Value", Pence(800_000), "from the invoice")),
+            reliefsNotClaimed = listOf("measure 117"),
+            source = TariffSource("invented/7612100000", DAY.minusDays(1), "abc"),
+        )
+        val stored = """{"on":"2026-12-27","lines":[{"line":1,"code":"7612100000","customsValuePence":840000,
+            "dutyPence":50400,"vatValuePence":900000,"vatPence":180000,
+            "steps":[{"label":"Value","amountPence":800000,"because":"from the invoice"}],
+            "reliefsNotClaimed":["measure 117"],
+            "source":{"url":"invented/7612100000","fetchedOn":"2026-12-26","sha256":"abc"}}]}"""
+        val assessment = Assessment(DAY, listOf(line))
+        Json.encodeToJsonElement(AssessmentJson.serializer(), assessment.toJson()) shouldBe
+            Json.parseToJsonElement(stored)
+        Json.decodeFromString<AssessmentJson>(stored).toAssessment() shouldBe assessment
     }
 
     @Test

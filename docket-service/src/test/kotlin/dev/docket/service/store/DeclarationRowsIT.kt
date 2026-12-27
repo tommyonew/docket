@@ -9,6 +9,8 @@ import dev.docket.domain.tariff.Origin
 import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.assertions.withClue
 import io.kotest.matchers.shouldBe
+import io.kotest.matchers.string.shouldContain
+import io.kotest.matchers.string.shouldNotContain
 import org.junit.jupiter.api.Test
 
 private val ID = DeclarationId(123)
@@ -77,6 +79,22 @@ class DeclarationRowsIT : DatabaseIT() {
             store(states.accepted)
             jdbc.sql("UPDATE declaration SET $wrong").update() shouldBe 1
             withClue(wrong) { shouldThrow<IllegalStateException> { rows.find(ID) } }
+            emptyTables()
+        }
+    }
+
+    @Test
+    fun `the error of a broken row names the declaration, and no product text and no person`() {
+        val brokenJson = listOf(
+            "invoice = jsonb_set(invoice, '{lines,0,description}', '[\"aluminium tubes\"]')",
+            "approvals = jsonb_set(approvals, '{1,approvedBy}', '[\"Alex Example\"]')",
+        )
+        brokenJson.forEach { broken ->
+            store(states.accepted)
+            jdbc.sql("UPDATE declaration SET $broken").update() shouldBe 1
+            val inTheLog = shouldThrow<IllegalStateException> { rows.find(ID) }.stackTraceToString()
+            inTheLog shouldContain "declaration 123"
+            listOf("alumin", "Alex").forEach { inTheLog shouldNotContain it }
             emptyTables()
         }
     }

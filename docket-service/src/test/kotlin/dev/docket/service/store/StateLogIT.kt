@@ -37,4 +37,15 @@ class StateLogIT : StoreIT() {
             "declaration 1 is now FILING",
         )
     }
+
+    @Test
+    fun `a change that fails at its commit is not logged`() {
+        val id = ready()
+        written.list.clear()
+        plantError("CONSTRAINT TRIGGER planted AFTER INSERT ON history DEFERRABLE INITIALLY DEFERRED")
+        failsAsPlanted { store.create(RequestId("r-2"), INVOICE, ALEX) }
+        failsAsPlanted { store.approve(id, 1, APPROVE_TUBES) }
+        failsAsPlanted { store.file(id, TOTAL, ALEX) }
+        written.list.map { it.formattedMessage } shouldBe emptyList()
+    }
 }
