@@ -1,11 +1,12 @@
 package snippets
 
-sealed interface Light
+import dev.docket.domain.declaration.Accepted
+import dev.docket.domain.declaration.Declaration
+import dev.docket.domain.declaration.Filing
+import dev.docket.domain.declaration.Open
+import dev.docket.domain.declaration.Released
 
-data object Red : Light
-
-data object Green : Light
-
-fun mayGo(light: Light): Boolean = when (light) {
-    Red -> false
+fun canStillChange(declaration: Declaration): Boolean = when (declaration) {
+    is Open -> true
+    is Filing, is Accepted, is Released -> false
 }

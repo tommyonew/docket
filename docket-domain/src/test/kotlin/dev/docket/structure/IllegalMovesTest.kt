@@ -1,19 +1,37 @@
 package dev.docket.structure
 
-import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.shouldBe
+import org.junit.jupiter.api.DynamicTest
+import org.junit.jupiter.api.DynamicTest.dynamicTest
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.TestFactory
 import java.io.File
 
-/** S05 replaces both snippets with moves of a declaration. */
+/** The one error of each wrong snippet, and the code where the compiler found it. */
+private val expected = mapOf(
+    "FileADraft.kt" to "UNRESOLVED_REFERENCE at file(at)",
+    "FileWithoutBroker.kt" to "UNRESOLVED_REFERENCE at file(at)",
+    "ReleaseBeforeAccept.kt" to "UNRESOLVED_REFERENCE at release(at)",
+    "AcceptTwice.kt" to "UNRESOLVED_REFERENCE at accept(mrn, at)",
+    "ApproveAfterFiling.kt" to "UNRESOLVED_REFERENCE at approve(1, approval, tariff, on)",
+    "ChangeAnAmount.kt" to "INVISIBLE_REFERENCE at copy(assessment = cheaper)",
+    "MakeAState.kt" to "INVISIBLE_REFERENCE at Ready(id, invoice, approvals, assessment)",
+    "MakeAnLrn.kt" to "ARGUMENT_TYPE_MISMATCH at \"DK000000000001\")",
+    "ReadTheMrnTooEarly.kt" to "UNRESOLVED_REFERENCE at mrn",
+    "ForgottenState.kt" to "NO_ELSE_IN_WHEN at when (declaration) {",
+    "PlainLongAsPence.kt" to "ARGUMENT_TYPE_MISMATCH at 800_000L, Origin(\"US\"))",
+)
+
 class IllegalMovesTest {
-    @Test
-    fun `a when that forgets a state does not compile`() {
-        compilerErrors(File("src/test/snippets/wrong/ForgottenState.kt")) shouldBe listOf("NO_ELSE_IN_WHEN")
+    @TestFactory
+    fun `a wrong move does not compile, for this one reason`(): List<DynamicTest> {
+        val errors = compilerErrors(File("src/test/snippets/wrong"))
+        errors.keys shouldBe expected.keys
+        return expected.map { (snippet, error) -> dynamicTest(snippet) { errors[snippet] shouldBe listOf(error) } }
     }
 
     @Test
-    fun `a when over every state compiles`() {
-        compilerErrors(File("src/test/snippets/legal/EveryState.kt")).shouldBeEmpty()
+    fun `the same moves compile from the state that has them`() {
+        compilerErrors(File("src/test/snippets/legal")) shouldBe emptyMap()
     }
 }
