@@ -22,12 +22,18 @@ private val expected = mapOf(
     "PlainLongAsPence.kt" to "ARGUMENT_TYPE_MISMATCH at 800_000L, Origin(\"US\"))",
 )
 
+private val wrong = File("src/test/snippets/wrong")
+
 class IllegalMovesTest {
     @TestFactory
     fun `a wrong move does not compile, for this one reason`(): List<DynamicTest> {
-        val errors = compilerErrors(File("src/test/snippets/wrong"))
-        errors.keys shouldBe expected.keys
+        val errors = compilerErrors(wrong)
         return expected.map { (snippet, error) -> dynamicTest(snippet) { errors[snippet] shouldBe listOf(error) } }
+    }
+
+    @Test
+    fun `every wrong move has its expected error`() {
+        wrong.list().orEmpty().toSet() shouldBe expected.keys
     }
 
     @Test

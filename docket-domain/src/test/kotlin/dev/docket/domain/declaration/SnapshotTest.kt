@@ -107,10 +107,12 @@ class SnapshotTest {
     fun `an assessment of other codes or of other lines is refused`() {
         val otherCode = APPROVALS + (1 to approval(CODE_B))
         val oneLine = ASSESSMENT.copy(lines = ASSESSMENT.lines.take(1))
+        val otherNumbers = ASSESSMENT.copy(lines = ASSESSMENT.lines.map { it.copy(line = it.line + 1) })
         listOf(READY, FILING, ACCEPTED, RELEASED, REFUSED).forEach { state ->
             val row = rows.values.single { it.state == state }
+            val wrongAmounts = listOf(oneLine, otherNumbers).map { row.copy(assessment = it) }
             withClue(state) {
-                listOf(row.copy(approvals = otherCode), row.copy(assessment = oneLine)).forEach { wrong ->
+                (wrongAmounts + row.copy(approvals = otherCode)).forEach { wrong ->
                     shouldThrow<IllegalArgumentException> { wrong.toDeclaration() }.message shouldContain "assessment"
                 }
             }
