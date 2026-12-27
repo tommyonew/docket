@@ -2,6 +2,11 @@ package dev.docket.service.store
 
 import dev.docket.domain.duty.Approval
 import dev.docket.domain.duty.Invoice
+import dev.docket.domain.duty.InvoiceLine
+import dev.docket.domain.money.Pence
+import dev.docket.domain.tariff.CommodityCode
+import dev.docket.domain.tariff.DocumentCode
+import dev.docket.domain.tariff.Origin
 import kotlinx.serialization.Serializable
 
 /*
@@ -23,10 +28,21 @@ internal data class InvoiceLineJson(val line: Int, val description: String, val 
 @Serializable
 internal data class ApprovalJson(val code: String, val documents: List<String>, val approvedBy: String)
 
-internal fun Invoice.toJson(): InvoiceJson = TODO()
+internal fun Invoice.toJson() = InvoiceJson(
+    reference = reference,
+    lines = lines.map { InvoiceLineJson(it.number, it.description, it.value.value, it.origin.country) },
+    transportToBorderPence = transportToBorder.value,
+    costsAfterBorderPence = costsAfterBorder.value,
+)
 
-internal fun InvoiceJson.toInvoice(): Invoice = TODO()
+internal fun InvoiceJson.toInvoice() = Invoice(
+    reference = reference,
+    lines = lines.map { InvoiceLine(it.line, it.description, Pence(it.valuePence), Origin(it.origin)) },
+    transportToBorder = Pence(transportToBorderPence),
+    costsAfterBorder = Pence(costsAfterBorderPence),
+)
 
-internal fun Approval.toJson(): ApprovalJson = TODO()
+internal fun Approval.toJson() = ApprovalJson(code.digits, documents.map { it.text }, approvedBy)
 
-internal fun ApprovalJson.toApproval(): Approval = TODO()
+internal fun ApprovalJson.toApproval() =
+    Approval(CommodityCode(code), documents.map(::DocumentCode).toSet(), approvedBy)

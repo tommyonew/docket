@@ -1,6 +1,7 @@
 package dev.docket.service.store
 
 import dev.docket.domain.duty.Reason
+import dev.docket.domain.tariff.DocumentCode
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
@@ -40,6 +41,24 @@ internal sealed interface ReasonJson {
     data class UnknownMeasure(val line: Int, val typeId: String, val description: String) : ReasonJson
 }
 
-internal fun Reason.toJson(): ReasonJson = TODO()
+internal fun Reason.toJson(): ReasonJson = when (this) {
+    is Reason.CodeNotFound -> ReasonJson.CodeNotFound(line)
+    is Reason.NotDeclarable -> ReasonJson.NotDeclarable(line)
+    is Reason.NoSingleBaseDuty -> ReasonJson.NoSingleBaseDuty(line, found)
+    is Reason.NoSingleVat -> ReasonJson.NoSingleVat(line, found)
+    is Reason.DutyNotInPercent -> ReasonJson.DutyNotInPercent(line, text)
+    is Reason.DocumentMissing -> ReasonJson.DocumentMissing(line, measure, oneOf.map { it.text })
+    is Reason.AmountTooLarge -> ReasonJson.AmountTooLarge(line, label)
+    is Reason.UnknownMeasure -> ReasonJson.UnknownMeasure(line, typeId, description)
+}
 
-internal fun ReasonJson.toReason(): Reason = TODO()
+internal fun ReasonJson.toReason(): Reason = when (this) {
+    is ReasonJson.CodeNotFound -> Reason.CodeNotFound(line)
+    is ReasonJson.NotDeclarable -> Reason.NotDeclarable(line)
+    is ReasonJson.NoSingleBaseDuty -> Reason.NoSingleBaseDuty(line, found)
+    is ReasonJson.NoSingleVat -> Reason.NoSingleVat(line, found)
+    is ReasonJson.DutyNotInPercent -> Reason.DutyNotInPercent(line, text)
+    is ReasonJson.DocumentMissing -> Reason.DocumentMissing(line, measure, oneOf.map(::DocumentCode).toSet())
+    is ReasonJson.AmountTooLarge -> Reason.AmountTooLarge(line, label)
+    is ReasonJson.UnknownMeasure -> Reason.UnknownMeasure(line, typeId, description)
+}
