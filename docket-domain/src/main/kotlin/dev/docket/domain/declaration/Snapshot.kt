@@ -9,20 +9,23 @@ import java.time.Instant
 /** The names that the database uses. */
 public enum class State { DRAFT, NEEDS_BROKER, READY, FILING, ACCEPTED, RELEASED, REFUSED }
 
-/** A declaration as one row of the database, where a state without a value has null. Anybody can make a snapshot. */
+/**
+ * A declaration as one row of the database, where a state without a value has null. Anybody can make a snapshot, and
+ * must name every value, so that none is forgotten.
+ */
 public data class DeclarationSnapshot(
     val id: DeclarationId,
     val state: State,
     val invoice: Invoice,
     val approvals: Map<Int, Approval>,
-    val reasons: List<Reason>? = null,
-    val assessment: Assessment? = null,
-    val lrn: String? = null,
-    val filedAt: Instant? = null,
-    val mrn: Mrn? = null,
-    val acceptedAt: Instant? = null,
-    val releasedAt: Instant? = null,
-    val problems: List<String>? = null,
+    val reasons: List<Reason>?,
+    val assessment: Assessment?,
+    val lrn: String?,
+    val filedAt: Instant?,
+    val mrn: Mrn?,
+    val acceptedAt: Instant?,
+    val releasedAt: Instant?,
+    val problems: List<String>?,
 )
 
 public fun Declaration.toSnapshot(): DeclarationSnapshot = when (this) {
@@ -35,7 +38,20 @@ public fun Declaration.toSnapshot(): DeclarationSnapshot = when (this) {
     is Refused -> filedRow(State.REFUSED).copy(problems = problems)
 }
 
-private fun Declaration.row(state: State) = DeclarationSnapshot(id, state, invoice, approvals)
+private fun Declaration.row(state: State) = DeclarationSnapshot(
+    id,
+    state,
+    invoice,
+    approvals,
+    reasons = null,
+    assessment = null,
+    lrn = null,
+    filedAt = null,
+    mrn = null,
+    acceptedAt = null,
+    releasedAt = null,
+    problems = null,
+)
 
 private fun Sent.filedRow(state: State) = row(state).copy(assessment = assessment, lrn = lrn.text, filedAt = filedAt)
 
@@ -43,40 +59,49 @@ private fun Sent.filedRow(state: State) = row(state).copy(assessment = assessmen
 public fun DeclarationSnapshot.toDeclaration(): Declaration {
     checkLines()
     val declaration = when (state) {
-        State.DRAFT -> Draft(id, invoice, approvals)
-        State.NEEDS_BROKER -> NeedsBroker(id, invoice, approvals, needed("reasons", reasons?.ifEmpty { null }))
+        State.DRAFT -> draft()
+        State.NEEDS_BROKER -> needsBroker()
         State.READY -> ready()
         State.FILING -> filing()
         State.ACCEPTED -> accepted()
-        State.RELEASED -> accepted().release(needed("releasedAt", releasedAt))
-        State.REFUSED -> filing().refuse(needed("problems", problems))
+        State.RELEASED -> accepted().release(releasedAt ?: missing("releasedAt"))
+        State.REFUSED -> filing().refuse(problems ?: missing("problems"))
     }
     // What is missing stopped above. What is too much, or another LRN, is not in the declaration and shows here.
-    val wrong = namesOfOther(declaration.toSnapshot())
-    require(wrong.isEmpty()) { "$here, and this does not fit: ${wrong.joinToString()}" }
+    val kept = declaration.toSnapshot()
+    check(kept == this) { "$here, and this does not fit: ${namesOfOther(kept).joinToString()}" }
     return declaration
 }
 
 private val DeclarationSnapshot.here: String get() = "declaration ${id.value} is $state"
 
-private fun <T : Any> DeclarationSnapshot.needed(name: String, value: T?): T =
-    requireNotNull(value) { "$here, but it has no $name" }
+private fun DeclarationSnapshot.missing(name: String): Nothing = error("$here, but it has no $name")
 
-private fun DeclarationSnapshot.ready() = Ready(id, invoice, approvals, needed("assessment", assessment))
+private fun DeclarationSnapshot.draft() = Draft(id, invoice.frozen(), approvals.frozen())
 
-private fun DeclarationSnapshot.filing() = ready().file(needed("filedAt", filedAt))
+private fun DeclarationSnapshot.needsBroker(): NeedsBroker {
+    val known = reasons?.ifEmpty { null } ?: missing("reasons")
+    return NeedsBroker(id, invoice.frozen(), approvals.frozen(), known.frozenReasons())
+}
 
-private fun DeclarationSnapshot.accepted() = filing().accept(needed("mrn", mrn), needed("acceptedAt", acceptedAt))
+private fun DeclarationSnapshot.ready(): Ready {
+    val amounts = assessment ?: missing("assessment")
+    return Ready(id, invoice.frozen(), approvals.frozen(), amounts.frozen())
+}
+
+private fun DeclarationSnapshot.filing() = ready().file(filedAt ?: missing("filedAt"))
+
+private fun DeclarationSnapshot.accepted() = filing().accept(mrn ?: missing("mrn"), acceptedAt ?: missing("acceptedAt"))
 
 /** Only a draft can have a line without a code. The amounts must belong to these lines and to these codes. */
 private fun DeclarationSnapshot.checkLines() {
     val lines = invoice.lines.map { it.number }
     val isComplete = approvals.keys.containsAll(lines)
-    require(lines.containsAll(approvals.keys) && isComplete == (state != State.DRAFT)) {
+    check(lines.containsAll(approvals.keys) && isComplete == (state != State.DRAFT)) {
         "$here, and its approvals do not fit its lines"
     }
     val assessed = assessment?.lines?.map { it.line to it.code } ?: return
-    require(assessed == lines.map { it to approvals[it]?.code }) {
+    check(assessed == lines.map { it to approvals[it]?.code }) {
         "$here, and its assessment has other lines or codes"
     }
 }

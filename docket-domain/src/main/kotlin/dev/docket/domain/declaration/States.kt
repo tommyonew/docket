@@ -27,11 +27,11 @@ public sealed interface Open : Declaration {
     /** Replaces what was decided for this line before, and always assesses the whole invoice again. */
     public fun approve(line: Int, approval: Approval, tariff: Tariff, on: LocalDate): Open {
         require(invoice.lines.any { it.number == line }) { "line $line is not on the invoice" }
-        val all = approvals + (line to approval)
+        val all = (approvals + (line to approval)).frozen()
         return when (val assessed = assess(invoice, all, tariff, on)) {
             is Assessed.CodesMissing -> Draft(id, invoice, all)
-            is Assessed.Unclear -> NeedsBroker(id, invoice, all, assessed.reasons)
-            is Assessed.Done -> Ready(id, invoice, all, assessed.assessment)
+            is Assessed.Unclear -> NeedsBroker(id, invoice, all, assessed.reasons.frozenReasons())
+            is Assessed.Done -> Ready(id, invoice, all, assessed.assessment.frozen())
         }
     }
 }
@@ -79,7 +79,8 @@ public data class Filing internal constructor(
     public fun accept(mrn: Mrn, at: Instant): Accepted =
         Accepted(id, invoice, approvals, assessment, filedAt, mrn, acceptedAt = at)
 
-    public fun refuse(problems: List<String>): Refused = Refused(id, invoice, approvals, assessment, filedAt, problems)
+    public fun refuse(problems: List<String>): Refused =
+        Refused(id, invoice, approvals, assessment, filedAt, problems.frozen())
 }
 
 public data class Accepted internal constructor(
@@ -117,4 +118,4 @@ public data class Refused internal constructor(
     val problems: List<String>,
 ) : Sent
 
-public fun newDraft(id: DeclarationId, invoice: Invoice): Draft = Draft(id, invoice, emptyMap())
+public fun newDraft(id: DeclarationId, invoice: Invoice): Draft = Draft(id, invoice.frozen(), emptyMap())
