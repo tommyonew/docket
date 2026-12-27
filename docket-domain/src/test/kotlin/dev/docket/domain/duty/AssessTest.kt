@@ -169,6 +169,17 @@ class AssessTest {
     }
 
     @Test
+    fun `D6 two controls of the same type each need their document`() {
+        val controls = arrayOf(control(setOf(Y053)), control(setOf(C085)))
+        val withFirst = assessOneLine(baseDuty(120_000), vat(200_000), *controls, documents = setOf(Y053))
+        reasonsOf(withFirst) shouldBe listOf(DocumentMissing(1, "measure 724", setOf(C085)))
+        val withSecond = assessOneLine(baseDuty(120_000), vat(200_000), *controls, documents = setOf(C085))
+        reasonsOf(withSecond) shouldBe listOf(DocumentMissing(1, "measure 724", setOf(Y053)))
+        val withBoth = assessOneLine(baseDuty(120_000), vat(200_000), *controls, documents = setOf(Y053, C085))
+        lineOf(withBoth).duty shouldBe Pence(1_200)
+    }
+
+    @Test
     fun `D7 a relief changes no amount and is listed as not claimed`() {
         val relief = Measure.Relief(info("117", "Suspension for ships"), DutyAmount.Percent(Rate(0)))
         val with = lineOf(assessOneLine(baseDuty(120_000), vat(200_000), relief))
@@ -200,6 +211,14 @@ class AssessTest {
         val dumping = Measure.Unknown(info("552", "Definitive anti-dumping duty"), "no rule for type 552")
         reasonsOf(assessOneLine(baseDuty(120_000), vat(200_000), dumping)) shouldBe
             listOf(UnknownMeasure(1, "552", "Definitive anti-dumping duty"))
+    }
+
+    @Test
+    fun `D8 every unknown measure of a line is named`() {
+        val unit = Measure.Unknown(info("109", "Supplementary unit"), "no rule for type 109")
+        val more = Measure.Unknown(info("695", "Additional duties"), "no rule for type 695")
+        reasonsOf(assessOneLine(baseDuty(120_000), vat(200_000), unit, more)) shouldBe
+            listOf(UnknownMeasure(1, "109", "Supplementary unit"), UnknownMeasure(1, "695", "Additional duties"))
     }
 
     @Test
