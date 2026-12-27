@@ -4,11 +4,39 @@ Docket is a small customs filing service in Kotlin and Spring Boot. It takes an 
 
 **Docket files nothing with a real authority.** The customs office is a fake one, made for this project. Invoices, companies and people are invented.
 
-**This is in progress.** So far there are the build with its quality gates, money in whole pence, and the duty rules with an invented tariff for the tests. The real tariff files, the database, the gRPC API and the fake office come next, slice by slice.
+**This is in progress.** So far it can explain the duty and the VAT on one line of goods, with saved files of the real UK tariff. The database, the gRPC API and the fake office come next, slice by slice.
 
 [PROGRESS.md](PROGRESS.md) says where the work stands.
 
-`make test` runs every check there is today. On a Mac it needs Java 17 from Homebrew (`brew install openjdk@17`), but no Docker.
+## Try it
+
+On a Mac this needs Java 17 from Homebrew (`brew install openjdk@17`), but no Docker. Aluminium tubes from the US, worth £8,000:
+
+```bash
+make explain CODE=7612100000 ORIGIN=US VALUE=8000 DOCS=Y053,Y956,Y976
+```
+
+The answer has every amount with its reason. Duty is £480.00 and VAT is £1,696.00. It also lists the reliefs that nobody claimed, and the tariff file with its date.
+
+A tariff file has the measures of the day on which it was fetched. For a later day the answer has a warning that the tariff may have changed since then. An earlier day is refused, because measures that had ended by then are not in the file.
+
+Name only `Y053`, and there is no amount at all, only what a person must decide first:
+
+```text
+$ make explain CODE=7612100000 ORIGIN=US VALUE=8000 DOCS=Y053 ON=2026-12-26
+7612100000: Collapsible tubular containers
+Goods worth £8,000.00 from US, on 2026-12-26
+Documents named: Y053
+
+A person must decide first:
+- Import control of fluorinated greenhouse gases: name one of the documents 9066, Y926, Y956, Y986. Each is a legal statement.
+- Import control of fluorinated greenhouse gases: name one of the documents 9066, Y123, Y124, Y926, Y976, Y986. Each is a legal statement.
+
+Tariff: https://www.trade-tariff.service.gov.uk/api/v2/commodities/7612100000, fetched on 2026-12-26
+Contains public sector information licensed under the Open Government Licence v3.0.
+```
+
+`make test` runs every check there is today. `make record CODE=…` fetches the tariff of another code. The tariff service sometimes answers with a page that it made the day before. Then nothing is saved, and you can try again later. Both commands use `jq`, which comes with macOS. The other commands need the network only the first time, when Gradle fetches itself and the libraries.
 
 ## How it is built
 
@@ -17,5 +45,7 @@ Tommy directs a coding agent, Claude Code, and makes the decisions. Claude Code 
 The work goes in small slices, and a slice is done only when there is evidence for it: its tests were seen failing, before the code existed or with a planted fault, every quality gate is green, and a second agent has reviewed the change without the explanation of the first one. [PROGRESS.md](PROGRESS.md) has the decisions, and `docs/results/` has the saved runs.
 
 ## Tariff data
+
+The folder `tariff/` has six saved files, and [SOURCES.md](tariff/SOURCES.md) says where and when each was fetched. They are for a demo and get old, so do not use them for real goods.
 
 Contains public sector information licensed under the [Open Government Licence v3.0](https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/).

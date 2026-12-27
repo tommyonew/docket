@@ -1,5 +1,5 @@
 # Progress
-Now: S04
+Now: S04, built on `slice/S04` and waiting for its fifth review. Tommy allowed this review after four had failed.
 Waiting for Tommy: nothing
 
 | Slice | Date | Commit | Decisions |
