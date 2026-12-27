@@ -1,9 +1,11 @@
 package dev.docket.domain.declaration
 
 import dev.docket.domain.duty.Approval
+import dev.docket.domain.duty.Assessed
 import dev.docket.domain.duty.Assessment
 import dev.docket.domain.duty.Invoice
 import dev.docket.domain.duty.Reason
+import dev.docket.domain.duty.assess
 import dev.docket.domain.tariff.Tariff
 import java.time.Instant
 import java.time.LocalDate
@@ -23,7 +25,15 @@ public sealed interface Declaration {
 /** The codes can still change. */
 public sealed interface Open : Declaration {
     /** Replaces what was decided for this line before, and always assesses the whole invoice again. */
-    public fun approve(line: Int, approval: Approval, tariff: Tariff, on: LocalDate): Open = TODO()
+    public fun approve(line: Int, approval: Approval, tariff: Tariff, on: LocalDate): Open {
+        require(invoice.lines.any { it.number == line }) { "line $line is not on the invoice" }
+        val all = approvals + (line to approval)
+        return when (val assessed = assess(invoice, all, tariff, on)) {
+            is Assessed.CodesMissing -> Draft(id, invoice, all)
+            is Assessed.Unclear -> NeedsBroker(id, invoice, all, assessed.reasons)
+            is Assessed.Done -> Ready(id, invoice, all, assessed.assessment)
+        }
+    }
 }
 
 /** At least one line has no code yet. */
@@ -48,14 +58,14 @@ public data class Ready internal constructor(
     val assessment: Assessment,
 ) : Open {
     /** From here on nobody can change the invoice, the codes or the amounts. */
-    public fun file(at: Instant): Filing = TODO()
+    public fun file(at: Instant): Filing = Filing(id, invoice, approvals, assessment, filedAt = at)
 }
 
 /** Filed. From here on only the office moves it. */
 public sealed interface Sent : Declaration {
     public val assessment: Assessment
     public val filedAt: Instant
-    public val lrn: Lrn get() = TODO()
+    public val lrn: Lrn get() = Lrn(id)
 }
 
 /** The office has not decided yet, and may not even have it yet. */
@@ -66,9 +76,10 @@ public data class Filing internal constructor(
     override val assessment: Assessment,
     override val filedAt: Instant,
 ) : Sent {
-    public fun accept(mrn: Mrn, at: Instant): Accepted = TODO()
+    public fun accept(mrn: Mrn, at: Instant): Accepted =
+        Accepted(id, invoice, approvals, assessment, filedAt, mrn, acceptedAt = at)
 
-    public fun refuse(problems: List<String>): Refused = TODO()
+    public fun refuse(problems: List<String>): Refused = Refused(id, invoice, approvals, assessment, filedAt, problems)
 }
 
 public data class Accepted internal constructor(
@@ -80,7 +91,8 @@ public data class Accepted internal constructor(
     val mrn: Mrn,
     val acceptedAt: Instant,
 ) : Sent {
-    public fun release(at: Instant): Released = TODO()
+    public fun release(at: Instant): Released =
+        Released(id, invoice, approvals, assessment, filedAt, mrn, acceptedAt, releasedAt = at)
 }
 
 /** The end: the goods may enter the country. */
@@ -105,4 +117,4 @@ public data class Refused internal constructor(
     val problems: List<String>,
 ) : Sent
 
-public fun newDraft(id: DeclarationId, invoice: Invoice): Draft = TODO()
+public fun newDraft(id: DeclarationId, invoice: Invoice): Draft = Draft(id, invoice, emptyMap())
