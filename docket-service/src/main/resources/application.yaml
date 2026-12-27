@@ -4,3 +4,5 @@ spring:
     username: docket
     password: docket # local database only
     hikari.maximum-pool-size: 6
+docket:
+  tariff-folder: tariff

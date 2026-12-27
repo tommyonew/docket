@@ -1,0 +1,77 @@
+package dev.docket.service.store
+
+import dev.docket.domain.declaration.DeclarationId
+import dev.docket.domain.declaration.newDraft
+import io.kotest.matchers.collections.shouldHaveSize
+import io.kotest.matchers.shouldBe
+import org.junit.jupiter.api.Test
+import java.util.concurrent.Callable
+import java.util.concurrent.CyclicBarrier
+import java.util.concurrent.Executors
+
+private const val CALLERS = 6
+
+class CreateIT : StoreIT() {
+    private val first = DeclarationId(1)
+
+    @Test
+    fun `a new invoice is stored as a draft with its first history row`() {
+        store.create(RequestId("r-1"), INVOICE, ALEX) shouldBe CreateResult.Created(newDraft(first, INVOICE))
+        store.find(first) shouldBe newDraft(first, INVOICE)
+        version(first) shouldBe 1
+        history(first) shouldBe listOf(Change(1, "DRAFT", "Alex Example", NOW))
+    }
+
+    @Test
+    fun `the same request twice gives one declaration`() {
+        created()
+        store.create(RequestId("r-1"), INVOICE, Actor("Kim Sample")) shouldBe
+            CreateResult.CreatedBefore(newDraft(first, INVOICE))
+        count("declaration") shouldBe 1
+        count("history") shouldBe 1
+    }
+
+    @Test
+    fun `the same request later gives the declaration as it is now`() {
+        val approved = approve(created(), 2, APPROVE_GARMENTS)
+        store.create(RequestId("r-1"), INVOICE, ALEX) shouldBe CreateResult.CreatedBefore(approved)
+        version(first) shouldBe 2
+    }
+
+    @Test
+    fun `another invoice with the same request id is an error`() {
+        created()
+        val other = INVOICE.copy(reference = "INV-8")
+        store.create(RequestId("r-1"), other, ALEX) shouldBe CreateResult.OtherInvoice
+        store.find(first) shouldBe newDraft(first, INVOICE)
+        count("declaration") shouldBe 1
+        count("history") shouldBe 1
+    }
+
+    @Test
+    fun `another request id gives another declaration, also for the same invoice`() {
+        created("r-1")
+        val second = created("r-2")
+        store.find(second) shouldBe newDraft(second, INVOICE)
+        count("declaration") shouldBe 2
+    }
+
+    @Test
+    fun `the same request from several callers at once gives one declaration`() {
+        val start = CyclicBarrier(CALLERS)
+        val pool = Executors.newFixedThreadPool(CALLERS)
+        val request = Callable {
+            start.await()
+            store.create(RequestId("r-1"), INVOICE, ALEX)
+        }
+        val results = try {
+            pool.invokeAll(List(CALLERS) { request }).map { it.get() }
+        } finally {
+            pool.shutdown()
+        }
+        results.filterIsInstance<CreateResult.Created>() shouldHaveSize 1
+        results.filterIsInstance<CreateResult.CreatedBefore>() shouldHaveSize CALLERS - 1
+        count("declaration") shouldBe 1
+        count("history") shouldBe 1
+    }
+}
