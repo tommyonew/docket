@@ -1,12 +1,25 @@
 # Docket
 
-Docket is a small customs filing service in Kotlin and Spring Boot. It takes an invoice, works out UK import duty and VAT, files a declaration with a fake customs office, and follows it until the goods are released.
+Docket is going to be a small customs filing service in Kotlin and Spring Boot. The plan: it takes an invoice, works out UK import duty and VAT, files a declaration with a fake customs office, and follows it until the goods are released.
 
-**Docket files nothing with a real authority.** The customs office is a fake one, made for this project. Invoices, companies and people are invented.
+**This is in progress.** The part that works out duty and VAT is done, and you can try it on the command line. There is no service to call yet, and nothing is filed or stored.
 
-**This is in progress.** So far it can explain the duty and the VAT on one line of goods, with saved files of the real UK tariff. The database, the gRPC API and the fake office come next, slice by slice.
+**Docket will never file anything with a real authority.** The customs office will be a fake one, made for this project. Invoices, companies and people are invented.
 
-[PROGRESS.md](PROGRESS.md) says where the work stands.
+## What works today
+
+- **Explaining an amount.** `make explain` works out the duty and the VAT on one line of goods and gives the reason for each amount. It uses saved files of the real UK tariff for six commodity codes.
+- **Saying when a person must decide.** When a document is missing, a duty goes by weight, or a measure has no rule here, there is no amount. The answer says what a person must decide first.
+- **Duty rules for a whole invoice.** The code splits transport and other costs over several lines without losing a penny. So far only the tests use it with more than one line.
+
+## Still to come
+
+- the states of a declaration, and a PostgreSQL database that keeps them
+- a gRPC API
+- the fake customs office, filing with it, and reading its notices
+- a demo that runs from the invoice to the release of the goods
+
+[PROGRESS.md](PROGRESS.md) says where the work stands, and has the decisions behind it.
 
 ## Try it
 
@@ -36,13 +49,15 @@ Tariff: https://www.trade-tariff.service.gov.uk/api/v2/commodities/7612100000, f
 Contains public sector information licensed under the Open Government Licence v3.0.
 ```
 
-`make test` runs every check there is today. `make record CODE=…` fetches the tariff of another code. The tariff service sometimes answers with a page that it made the day before. Then nothing is saved, and you can try again later. Both commands use `jq`, which comes with macOS. The other commands need the network only the first time, when Gradle fetches itself and the libraries.
+`make test` runs every check there is today. It uses `jq`, which comes with macOS. Both commands need the network only the first time, when Gradle fetches itself and the libraries.
+
+`make record CODE=7612100000` asks the public tariff service for one code. It saves the answer in `tariff/` only when the service made that answer today, in UTC. The service often sends an older page from its cache. Then the command says so and saves nothing, and you can try again later.
 
 ## How it is built
 
 Tommy directs a coding agent, Claude Code, and makes the decisions. Claude Code writes the code and the tests.
 
-The work goes in small slices, and a slice is done only when there is evidence for it: its tests were seen failing, before the code existed or with a planted fault, every quality gate is green, and a second agent has reviewed the change without the explanation of the first one. [PROGRESS.md](PROGRESS.md) has the decisions, and `docs/results/` has the saved runs.
+The work goes in small slices, and a slice is done only when there is evidence for it: its tests were seen failing, before the code existed or with a planted fault, every quality gate is green, and a second agent has reviewed the change without the explanation of the first one. When a slice was merged without a passed review, [PROGRESS.md](PROGRESS.md) says so. It also has the decisions, and `docs/results/` has the saved runs.
 
 ## Tariff data
 
