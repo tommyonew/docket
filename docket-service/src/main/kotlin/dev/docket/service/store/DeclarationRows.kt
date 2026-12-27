@@ -37,6 +37,10 @@ SELECT id, state, version, invoice, approvals, reasons, assessment, lrn, filed_a
 FROM declaration
 """
 
+private const val SELECT_BY_ID = "$SELECT WHERE id = :id"
+
+private const val SELECT_BY_REQUEST_ID = "$SELECT WHERE request_id = :requestId"
+
 private const val INSERT_HISTORY = """
 INSERT INTO history (declaration_id, version, state, actor, at)
 VALUES (:id, :version, :state, :actor, :at)
@@ -60,17 +64,16 @@ class DeclarationRows(private val jdbc: JdbcClient) {
             .param("state", row.state.name)
             .param("version", 1)
             .json("invoice", row.invoice.toJson())
-            .json("approvals", row.approvals.mapValues { it.value.toJson() })
+            .json("approvals", row.approvalsJson())
             .update()
         if (inserted == 0) return false
         insertHistory(row, 1, by, at)
         return true
     }
 
-    fun find(id: DeclarationId): Stored? = jdbc.sql("$SELECT WHERE id = :id").param("id", id.value).stored()
+    fun find(id: DeclarationId): Stored? = jdbc.sql(SELECT_BY_ID).param("id", id.value).stored()
 
-    fun find(requestId: RequestId): Stored? =
-        jdbc.sql("$SELECT WHERE request_id = :requestId").param("requestId", requestId.text).stored()
+    fun find(requestId: RequestId): Stored? = jdbc.sql(SELECT_BY_REQUEST_ID).param("requestId", requestId.text).stored()
 
     /** False when someone else has changed the row since it was [seen]. Then nothing is stored. */
     fun update(seen: Stored, next: Declaration, by: Actor, at: Instant): Boolean {
@@ -80,7 +83,7 @@ class DeclarationRows(private val jdbc: JdbcClient) {
             .param("id", row.id.value)
             .param("version", seen.version)
             .param("state", row.state.name)
-            .json("approvals", row.approvals.mapValues { it.value.toJson() })
+            .json("approvals", row.approvalsJson())
             .json("reasons", row.reasons?.map { it.toJson() })
             .json("assessment", row.assessment?.toJson())
             .param("lrn", row.lrn)
@@ -108,6 +111,8 @@ class DeclarationRows(private val jdbc: JdbcClient) {
     private fun JdbcClient.StatementSpec.stored(): Stored? =
         query { row, _ -> Stored(row.readDeclaration(), row.getInt("version")) }.optional().getOrNull()
 }
+
+private fun DeclarationSnapshot.approvalsJson() = approvals.mapValues { it.value.toJson() }
 
 /** Without a transaction, an error after the first statement would leave a change that has no history. */
 private fun checkTransaction() = check(TransactionSynchronizationManager.isActualTransactionActive()) {

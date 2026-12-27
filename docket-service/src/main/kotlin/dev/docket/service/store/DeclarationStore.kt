@@ -36,7 +36,7 @@ class DeclarationStore(
 
     /** TX-1 */
     fun create(requestId: RequestId, invoice: Invoice, by: Actor): CreateResult {
-        val result = inTransaction {
+        val result = transactions.execute {
             val draft = newDraft(declarations.nextId(), invoice)
             val isNew = declarations.insert(draft, requestId, by, clock.now())
             if (isNew) CreateResult.Created(draft) else createdBefore(requestId, invoice)
@@ -53,7 +53,7 @@ class DeclarationStore(
 
     /** TX-2 */
     fun approve(id: DeclarationId, line: Int, approval: Approval): ApproveResult {
-        val result = inTransaction {
+        val result = transactions.execute {
             val seen = declarations.find(id)
             when (val declaration = seen?.declaration) {
                 null -> ApproveResult.NoDeclaration
@@ -75,7 +75,7 @@ class DeclarationStore(
 
     /** TX-3. [confirmedTotal] is what the caller saw, and nothing is filed when it is another amount. */
     fun file(id: DeclarationId, confirmedTotal: Pence, by: Actor): FileResult {
-        val result = inTransaction {
+        val result = transactions.execute {
             val seen = declarations.find(id)
             when (val declaration = seen?.declaration) {
                 null -> FileResult.NoDeclaration
@@ -103,9 +103,6 @@ class DeclarationStore(
         val total = sent.assessment.total
         return if (total == confirmedTotal) FileResult.FiledBefore(sent) else FileResult.OtherTotal(total)
     }
-
-    private fun <T : Any> inTransaction(work: () -> T): T =
-        checkNotNull(transactions.execute { work() }) { "the work always has a result" }
 }
 
 /** Days are in UTC everywhere, like the days of the tariff files. */
