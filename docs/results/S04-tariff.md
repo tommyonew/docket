@@ -151,6 +151,26 @@ $ make explain CODE=6113001000 ORIGIN=US VALUE=1000 ON=2026-12-25
 There is no answer for 2026-12-25. The tariff file of 6113001000 was fetched on 2026-12-26, and measures that ended before then are not in it. Ask for 2026-12-26 or a later day.
 ```
 
+## The day of the six files
+
+The service answers from a cache, and its header `Date` says when it made the answer. The script did not look at that when it recorded the six files. A check on December 27, 2026, shows that all six answers were made on December 26, 2026, so their day is right: the header of the first one was kept, and on December 27 the cache still had the other five, the same byte for byte.
+
+| Code | The service made the answer at (UTC) |
+| --- | --- |
+| 7612100000 | 2026-12-26 05:34 |
+| 6113009000 | 2026-12-26 12:54 |
+| 6113001000 | 2026-12-26 09:35 |
+| 0207541000 | 2026-12-26 11:33 |
+| 8518290010 | 2026-12-26 05:37 |
+| 6113000000 | 2026-12-26 15:33 |
+
+Since then the script saves nothing when the answer was not made today:
+
+```text
+$ tools/record-tariff.sh 6113000000
+The service made this answer on 'Sat, 26 Dec 2026 15:33:11 GMT', and today is Sun, 27 Dec 2026 in UTC. Nothing was saved. Try again later.
+```
+
 ## How the first two results were made
 
 The table is the output of this `jq` program for each saved file:

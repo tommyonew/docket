@@ -36,7 +36,7 @@ Tariff: https://www.trade-tariff.service.gov.uk/api/v2/commodities/7612100000, f
 Contains public sector information licensed under the Open Government Licence v3.0.
 ```
 
-`make test` runs every check there is today. `make record CODE=…` fetches the tariff of another code. Both use `jq`, which comes with macOS. The other commands need the network only the first time, when Gradle fetches itself and the libraries.
+`make test` runs every check there is today. `make record CODE=…` fetches the tariff of another code. The tariff service sometimes answers with a page that it made the day before. Then nothing is saved, and you can try again later. Both commands use `jq`, which comes with macOS. The other commands need the network only the first time, when Gradle fetches itself and the libraries.
 
 ## How it is built
 
