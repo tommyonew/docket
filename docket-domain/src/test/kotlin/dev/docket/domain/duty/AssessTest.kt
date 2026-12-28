@@ -54,6 +54,13 @@ class AssessTest {
     }
 
     @Test
+    fun `D2 a tariff that answers with another code is a broken program`() {
+        val approvals = mapOf(1 to approval(CODE_A))
+        shouldThrow<IllegalStateException> { assess(invoice(line(1, 100)), approvals, { exampleB }, DAY) }
+            .message shouldBe "the tariff was asked for 1111111111 and answered with 2222222222"
+    }
+
+    @Test
     fun `D2 a heading goes to a person even when it has rates`() {
         val heading = tariff(entry(CODE_B, baseDuty(120_000), vat(200_000), declarable = false))
         val assessed = assess(invoice(line(1, 100)), mapOf(1 to approval(CODE_B)), heading, DAY)

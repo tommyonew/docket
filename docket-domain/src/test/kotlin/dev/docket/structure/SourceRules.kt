@@ -15,6 +15,17 @@ private val systemClocks = Regex(
         """|\bDate\(\)""",
 )
 
+/** Every time comes from the clock of the service, so that a test can move it. */
+private val databaseClocks = Regex(
+    """\b(now|timeofday)\s*\(|'(now|today|tomorrow|yesterday)'|\bcurrent_(date|time)|\blocaltime""" +
+        """|\b(clock|statement|transaction)_timestamp\b""",
+    RegexOption.IGNORE_CASE,
+)
+
+/** With blanks, so that every character keeps its place. */
+private val SourceFile.withoutSqlComments: String
+    get() = Regex("--.*").replace(text) { " ".repeat(it.value.length) }
+
 private val url = Regex("""\b[a-z][a-z0-9+.-]*://""", RegexOption.IGNORE_CASE)
 
 /** Two letters at the end can be a country. After one name, a few are more likely a column or a file. */
@@ -36,6 +47,12 @@ private class SourceRule(val message: String, val brokenLines: (SourceFile) -> L
 
 private val lengthRule = SourceRule("has more than $MAX_LINES lines", ::tooLong)
 
+private val databaseClockRule = SourceRule("reads the clock of the database", ::databaseClock)
+
+private val addressRule = SourceRule("has an internet address", ::internetAddress)
+
+private val sqlRules = listOf(databaseClockRule, addressRule, lengthRule)
+
 private val mainRules = listOf(
     // The other rules read Kotlin, so Java would pass them unread.
     SourceRule("is not Kotlin") { if (it.path.endsWith(".kt")) emptyList() else listOf(1) },
@@ -44,18 +61,28 @@ private val mainRules = listOf(
     SourceRule("uses runBlocking outside main", ::blockingOutsideMain),
     SourceRule("uses a binary fraction", ::binaryFraction),
     SourceRule("reads a system clock") { if (it.mayReadTheClock) emptyList() else systemClock(it) },
-    SourceRule("has an internet address", ::internetAddress),
+    addressRule,
+    databaseClockRule,
+    SourceRule("turns a row into a declaration") { if (it.mayReadRows) emptyList() else rowAsDeclaration(it) },
     lengthRule,
 )
 
 /** Every break of a rule of SPEC.md 7.4 in this file, as "path:line what is wrong". */
 internal fun breaks(file: SourceFile): List<String> {
-    val rules = if (file.isMain) mainRules else listOf(lengthRule)
+    val rules = when {
+        file.isSql -> sqlRules
+        file.isMain -> mainRules
+        else -> listOf(lengthRule)
+    }
     return rules.flatMap { rule -> rule.brokenLines(file).map { "${file.path}:$it ${rule.message}" } }
 }
 
 private val SourceFile.mayReadTheClock: Boolean
     get() = path.endsWith("Configuration.kt") && !path.startsWith("docket-domain/")
+
+/** The way back from the database is for rows only. Everything else must use the moves of the states. */
+private val SourceFile.mayReadRows: Boolean
+    get() = "/dev/docket/service/store/" in path || path.endsWith("/dev/docket/domain/declaration/Snapshot.kt")
 
 internal fun forcedValue(file: SourceFile): List<Int> = file.linesOf(Regex("!!"), file.code)
 
@@ -74,8 +101,13 @@ internal fun binaryFraction(file: SourceFile): List<Int> =
 
 internal fun systemClock(file: SourceFile): List<Int> = file.linesOf(systemClocks, file.code)
 
+internal fun databaseClock(file: SourceFile): List<Int> =
+    file.linesOf(databaseClocks, if (file.isSql) file.withoutSqlComments else file.strings)
+
+internal fun rowAsDeclaration(file: SourceFile): List<Int> = file.linesOf(Regex("""\btoDeclaration\b"""), file.code)
+
 internal fun internetAddress(file: SourceFile): List<Int> =
-    (file.linesOf(url, file.text) + file.linesOf(host, file.strings)).distinct().sorted()
+    (file.linesOf(url, file.text) + file.linesOf(host, if (file.isSql) file.text else file.strings)).distinct().sorted()
 
 internal fun tooLong(file: SourceFile): List<Int> {
     val lines = file.text.removeSuffix("\n").lines().size

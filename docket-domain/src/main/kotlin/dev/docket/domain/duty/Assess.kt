@@ -49,7 +49,9 @@ private class Rates(val entry: TariffEntry, val duty: Rate?, val vat: Rate?, val
 private class LineResult(val reasons: List<Reason>, val owed: Pence?, val amounts: LineAssessment?)
 
 private fun lookUp(line: InvoiceLine, approval: Approval, tariff: Tariff, on: LocalDate): Finding {
-    val entry = tariff.find(approval.code) ?: return Finding(listOf(Reason.CodeNotFound(line.number)), null)
+    val asked = approval.code
+    val entry = tariff.find(asked) ?: return Finding(listOf(Reason.CodeNotFound(line.number)), null)
+    check(entry.code == asked) { "the tariff was asked for ${asked.digits} and answered with ${entry.code.digits}" }
     if (!entry.declarable) return Finding(listOf(Reason.NotDeclarable(line.number)), null)
 
     val counting = entry.measures.filter { it.info.counts(line.origin, on) }

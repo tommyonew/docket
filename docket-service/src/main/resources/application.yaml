@@ -1,0 +1,8 @@
+spring:
+  datasource:
+    url: jdbc:postgresql://127.0.0.1:25432/docket
+    username: docket
+    password: docket # local database only
+    hikari.maximum-pool-size: 6
+docket:
+  tariff-folder: tariff

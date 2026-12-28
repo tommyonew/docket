@@ -23,6 +23,8 @@ internal class SourceFile(val path: String, val text: String) {
 
     val isMain: Boolean get() = "/src/main/" in path
 
+    val isSql: Boolean get() = path.endsWith(".sql")
+
     fun lineAt(offset: Int): Int = text.substring(0, offset).count { it == '\n' } + 1
 
     private fun blank(token: String): String = token.replace(Regex("[^\n]"), " ")
@@ -46,5 +48,5 @@ private fun tokensOf(text: String): List<Token> {
 /** All source files of the four modules, tests included. */
 internal fun projectFiles(root: File = projectRoot): List<SourceFile> = root.listFiles().orEmpty()
     .map { it.resolve("src") }
-    .flatMap { src -> src.walk().filter { it.isFile && it.extension in setOf("kt", "java") } }
+    .flatMap { src -> src.walk().filter { it.isFile && it.extension in setOf("kt", "java", "sql") } }
     .map { SourceFile(it.relativeTo(root).invariantSeparatorsPath, it.readText()) }
