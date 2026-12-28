@@ -3,6 +3,11 @@
 spring-boot = "4.2.0"
 kotlin = "2.4.21" # the version that Spring Boot 4.2.0 sets, so change both together
 kotest = "6.3.0"
+# The code generators must fit the libraries that Spring Boot 4.2.0 sets, so change these three with it.
+protobuf = "4.36.2"
+grpc-java = "1.84.1"
+grpc-kotlin = "1.5.0"
+protobuf-plugin = "0.9.6"
 kover = "0.9.11"
 ktlint = "1.8.0"
 
@@ -12,6 +17,7 @@ kotlin-spring = { id = "org.jetbrains.kotlin.plugin.spring", version.ref = "kotl
 kotlin-serialization = { id = "org.jetbrains.kotlin.plugin.serialization", version.ref = "kotlin" }
 kover = { id = "org.jetbrains.kotlinx.kover", version.ref = "kover" }
 spring-boot = { id = "org.springframework.boot", version.ref = "spring-boot" }
+protobuf = { id = "com.google.protobuf", version.ref = "protobuf-plugin" }
 
 [libraries]
 junit-jupiter = { module = "org.junit.jupiter:junit-jupiter" }
@@ -19,11 +25,22 @@ junit-launcher = { module = "org.junit.platform:junit-platform-launcher" }
 kotest-assertions = { module = "io.kotest:kotest-assertions-core", version.ref = "kotest" }
 kotest-property = { module = "io.kotest:kotest-property", version.ref = "kotest" }
 kotlin-compiler = { module = "org.jetbrains.kotlin:kotlin-compiler-embeddable" }
+kotlinx-coroutines-core = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-core" }
 kotlinx-serialization-json = { module = "org.jetbrains.kotlinx:kotlinx-serialization-json" }
 ktlint-cli = { module = "com.pinterest.ktlint:ktlint-cli", version.ref = "ktlint" }
 spring-boot-starter = { module = "org.springframework.boot:spring-boot-starter" }
 spring-boot-starter-jdbc = { module = "org.springframework.boot:spring-boot-starter-jdbc" }
+spring-boot-starter-grpc-server = { module = "org.springframework.boot:spring-boot-starter-grpc-server" }
 spring-boot-starter-flyway = { module = "org.springframework.boot:spring-boot-starter-flyway" }
+grpc-inprocess = { module = "io.grpc:grpc-inprocess" }
+grpc-kotlin-stub = { module = "io.grpc:grpc-kotlin-stub" }
+grpc-protobuf = { module = "io.grpc:grpc-protobuf" }
+grpc-services = { module = "io.grpc:grpc-services" }
+protobuf-java-util = { module = "com.google.protobuf:protobuf-java-util" }
+protobuf-kotlin = { module = "com.google.protobuf:protobuf-kotlin" }
+protoc = { module = "com.google.protobuf:protoc", version.ref = "protobuf" }
+protoc-gen-grpc-java = { module = "io.grpc:protoc-gen-grpc-java", version.ref = "grpc-java" }
+protoc-gen-grpc-kotlin = { module = "io.grpc:protoc-gen-grpc-kotlin", version.ref = "grpc-kotlin" }
 flyway-postgresql = { module = "org.flywaydb:flyway-database-postgresql" }
 postgresql = { module = "org.postgresql:postgresql" }
 testcontainers-postgresql = { module = "org.testcontainers:testcontainers-postgresql" }

@@ -1,4 +1,7 @@
 spring:
+  grpc.server:
+    address: 127.0.0.1
+    port: 9090
   datasource:
     url: jdbc:postgresql://127.0.0.1:25432/docket
     username: docket
