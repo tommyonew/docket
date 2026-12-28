@@ -33,7 +33,9 @@ private val WRONG_CREATIONS: Map<String, CreateDeclarationRequest> = mapOf(
     "number of the 2. line is missing" to withLine { clearNumber() },
     "value_pence of line 2 is missing" to withLine { clearValuePence() },
     "a request id has 1 to 64 characters" to CREATE.copy { clearRequestId() },
-    "the history needs a name" to CREATE.copy { clearCreatedBy() },
+    "the name of the person needs 1 to 64 characters" to CREATE.copy { clearCreatedBy() },
+    "the name of the person has a character that cannot be stored" to CREATE.copy { createdBy = "Alex\u0000" },
+    "the reference of the invoice needs 1 to 64 characters" to withInvoice { clearReference() },
     "an invoice has 1 to 99 lines" to withInvoice { lines.clear() },
     "not numbered from 1 in order" to withLine { number = 3 },
     "line 2 has no value" to withLine { valuePence = 0 },
@@ -48,14 +50,15 @@ private val WRONG_APPROVALS: Map<String, ApproveLineRequest> = mapOf(
     "decision is missing" to approveTubes(1).copy { clearDecision() },
     "a commodity code has 10 digits" to approveTubes(1).copy { decision = decision.copy { code = "7612" } },
     "a document code has 4" to approveTubes(1).copy { decision = decision.copy { documents += "y053" } },
-    "the name of a person" to approveTubes(1).copy { decision = decision.copy { approvedBy = " " } },
+    "the name of the person needs 1 to 64 characters" to
+        approveTubes(1).copy { decision = decision.copy { approvedBy = " " } },
 )
 
 private val WRONG_FILINGS: Map<String, FileDeclarationRequest> = mapOf(
     "declaration_id is missing" to file(1).copy { clearDeclarationId() },
     "confirmed_total_pence is missing" to file(1).copy { clearConfirmedTotalPence() },
     "-5 pence is not between" to file(1).copy { confirmedTotalPence = -5 },
-    "the history needs a name" to file(1).copy { clearFiledBy() },
+    "the name of the person needs 1 to 64 characters" to file(1).copy { clearFiledBy() },
 )
 
 /** INVALID_ARGUMENT: a value breaks SPEC.md 3.1, or a number is missing. Trap T6: a missing one is not 0. */

@@ -39,6 +39,7 @@ import org.springframework.beans.factory.getBean
 import org.springframework.boot.runApplication
 import org.springframework.context.ConfigurableApplicationContext
 import org.springframework.grpc.server.lifecycle.GrpcServerLifecycle
+import org.springframework.jdbc.core.simple.JdbcClient
 import java.lang.reflect.Modifier
 import java.util.concurrent.ArrayBlockingQueue
 import java.util.concurrent.TimeUnit
@@ -98,6 +99,19 @@ class DocketApplicationIT : DatabaseIT() {
         // The amounts depend on the day, because the service has the real clock here.
         reply.stateCase shouldNotBe StateCase.DRAFT
         reply.needsBroker.reasonsList.map { it.kind } shouldNotContain Kind.CODE_NOT_FOUND
+    }
+
+    @Test
+    fun `an error of the program ends as INTERNAL here too`() {
+        val service = DeclarationServiceCoroutineStub(channel)
+        val answer = shouldThrow<StatusException> {
+            runBlocking {
+                val id = service.createDeclaration(CREATE.copy { requestId = "r-broken" }).declarationId
+                context.getBean<JdbcClient>().sql("UPDATE declaration SET invoice = '{}' WHERE id = $id").update()
+                service.getDeclaration(get(id))
+            }
+        }
+        answer.status.code shouldBe Status.Code.INTERNAL
     }
 
     @Test
