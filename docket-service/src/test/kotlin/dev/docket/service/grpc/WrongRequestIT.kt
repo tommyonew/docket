@@ -30,6 +30,8 @@ private val WRONG_CREATIONS: Map<String, CreateDeclarationRequest> = mapOf(
     "invoice is missing" to CREATE.copy { clearInvoice() },
     "transport_to_border_pence is missing" to withInvoice { clearTransportToBorderPence() },
     "costs_after_border_pence is missing" to withInvoice { clearCostsAfterBorderPence() },
+    "transport_to_border_pence: -1 pence is not between" to withInvoice { transportToBorderPence = -1 },
+    "costs_after_border_pence: -1 pence is not between" to withInvoice { costsAfterBorderPence = -1 },
     "number of the 2. line is missing" to withLine { clearNumber() },
     "value_pence of line 2 is missing" to withLine { clearValuePence() },
     "a request id has 1 to 64 characters" to CREATE.copy { clearRequestId() },
@@ -39,9 +41,9 @@ private val WRONG_CREATIONS: Map<String, CreateDeclarationRequest> = mapOf(
     "an invoice has 1 to 99 lines" to withInvoice { lines.clear() },
     "not numbered from 1 in order" to withLine { number = 3 },
     "line 2 has no value" to withLine { valuePence = 0 },
-    "-1 pence is not between" to withLine { valuePence = -1 },
+    "value_pence of line 2: -1 pence is not between" to withLine { valuePence = -1 },
     "line 2 needs a text" to withLine { clearDescription() },
-    "an origin has two capital letters" to withLine { origin = "usa" },
+    "origin of line 2: an origin has two capital letters" to withLine { origin = "usa" },
 )
 
 private val WRONG_APPROVALS: Map<String, ApproveLineRequest> = mapOf(
@@ -57,7 +59,7 @@ private val WRONG_APPROVALS: Map<String, ApproveLineRequest> = mapOf(
 private val WRONG_FILINGS: Map<String, FileDeclarationRequest> = mapOf(
     "declaration_id is missing" to file(1).copy { clearDeclarationId() },
     "confirmed_total_pence is missing" to file(1).copy { clearConfirmedTotalPence() },
-    "-5 pence is not between" to file(1).copy { confirmedTotalPence = -5 },
+    "confirmed_total_pence: -5 pence is not between" to file(1).copy { confirmedTotalPence = -5 },
     "the name of the person needs 1 to 64 characters" to file(1).copy { clearFiledBy() },
 )
 

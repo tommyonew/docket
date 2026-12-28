@@ -25,7 +25,7 @@ internal class ServedInProcess(store: DeclarationStore) : AutoCloseable {
     fun <T> call(ask: suspend DeclarationServiceCoroutineStub.() -> T): T = runBlocking { client.ask() }
 
     /** The call must end with [code]. Gives the text for the caller. */
-    fun refused(code: Status.Code, ask: suspend DeclarationServiceCoroutineStub.() -> Any): String {
+    fun <T> refused(code: Status.Code, ask: suspend DeclarationServiceCoroutineStub.() -> T): String {
         val status = shouldThrow<StatusException> { call(ask) }.status
         status.code shouldBe code
         return status.description.shouldNotBeNull()

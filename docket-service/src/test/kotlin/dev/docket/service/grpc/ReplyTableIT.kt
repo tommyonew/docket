@@ -10,6 +10,7 @@ import io.grpc.Status.Code
 import io.kotest.assertions.withClue
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.string.shouldContain
+import io.kotest.matchers.string.shouldNotContain
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Test
 import java.time.Duration
@@ -106,6 +107,17 @@ class ReplyTableIT : StoreIT() {
         text shouldContain "303120 pence and not 303119"
         service.call { getDeclaration(get(1)) } shouldBe ready
         count("send_order") shouldBe 0
+    }
+
+    @Test
+    fun `FAILED_PRECONDITION - another total for a filed declaration does not sound as if nothing was filed`() {
+        readyReply()
+        val filing = service.call { fileDeclaration(file(1)) }
+        val text = service.refused(Code.FAILED_PRECONDITION) { fileDeclaration(file(1, total = 303_119)) }
+        text shouldContain "already filed with a total of 303120 pence and not 303119"
+        text shouldNotContain "Nothing was filed"
+        service.call { getDeclaration(get(1)) } shouldBe filing
+        count("send_order") shouldBe 1
     }
 
     @Test

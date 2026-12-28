@@ -37,10 +37,14 @@ import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestInstance
 import org.springframework.beans.factory.getBean
 import org.springframework.boot.runApplication
+import org.springframework.context.ApplicationListener
 import org.springframework.context.ConfigurableApplicationContext
 import org.springframework.grpc.server.lifecycle.GrpcServerLifecycle
+import org.springframework.grpc.server.lifecycle.GrpcServerStartedEvent
 import org.springframework.jdbc.core.simple.JdbcClient
 import java.lang.reflect.Modifier
+import java.net.InetSocketAddress
+import java.net.SocketAddress
 import java.util.concurrent.ArrayBlockingQueue
 import java.util.concurrent.TimeUnit
 
@@ -49,6 +53,7 @@ import java.util.concurrent.TimeUnit
 class DocketApplicationIT : DatabaseIT() {
     private lateinit var context: ConfigurableApplicationContext
     private lateinit var channel: ManagedChannel
+    private val listening = mutableListOf<SocketAddress>()
 
     @BeforeAll
     fun start() {
@@ -59,7 +64,15 @@ class DocketApplicationIT : DatabaseIT() {
             "--spring.datasource.password=${Database.container.password}",
             "--spring.grpc.server.port=0",
             "--docket.tariff-folder=" + System.getProperty("docket.root") + "/tariff",
-        )
+        ) {
+            addListeners(
+                object : ApplicationListener<GrpcServerStartedEvent> {
+                    override fun onApplicationEvent(event: GrpcServerStartedEvent) {
+                        listening += event.server.listenSockets
+                    }
+                },
+            )
+        }
         val port = context.getBean<GrpcServerLifecycle>().port
         channel = ManagedChannelBuilder.forAddress("127.0.0.1", port).usePlaintext().build()
     }
@@ -112,6 +125,11 @@ class DocketApplicationIT : DatabaseIT() {
             }
         }
         answer.status.code shouldBe Status.Code.INTERNAL
+    }
+
+    @Test
+    fun `only this computer can reach the service, because it has no sign-in`() {
+        listening.map { it.shouldBeInstanceOf<InetSocketAddress>().address.isLoopbackAddress } shouldBe listOf(true)
     }
 
     @Test
