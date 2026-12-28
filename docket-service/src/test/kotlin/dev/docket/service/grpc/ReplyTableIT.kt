@@ -15,7 +15,10 @@ import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Test
 import java.time.Duration
 
-/** One test for each row of the reply table in SPEC.md 5.1, except UNAVAILABLE. */
+/**
+ * The reply table of SPEC.md 5.1. Three of its rows have a class of their own: INVALID_ARGUMENT is in [WrongRequestIT],
+ * UNAVAILABLE in [UnreachableDatabaseTest] and INTERNAL in [UnexpectedErrorsIT].
+ */
 class ReplyTableIT : StoreIT() {
     private val service = ServedInProcess(store)
     private val first = DeclarationId(1)
@@ -67,6 +70,21 @@ class ReplyTableIT : StoreIT() {
         clock.time += Duration.ofDays(1)
         service.call { fileDeclaration(file(1)) } shouldBe filing
         count("send_order") shouldBe 1
+    }
+
+    @Test
+    fun `OK - the explanation is the one of the declaration as it is now, with every step of every line`() {
+        service.call { createDeclaration(CREATE) }
+        service.call { explainDeclaration(get(1)) }.codesMissing.linesList shouldBe listOf(1, 2)
+        service.call { approveLine(approveTubes(1)) }
+        val ready = service.call { approveLine(approveGarments(1)) }.ready
+        val explanation = service.call { explainDeclaration(get(1)) }
+        explanation.declarationId shouldBe 1
+        explanation.explained.amounts shouldBe ready.amounts
+        explanation.explained.linesList.map { line -> line.stepsList.map { it.amountPence } } shouldBe listOf(
+            listOf<Long>(800_000, 40_000, 840_000, 50_400, 9_600, 900_000, 180_000),
+            listOf<Long>(200_000, 10_000, 210_000, 25_200, 2_400, 237_600, 47_520),
+        )
     }
 
     @Test

@@ -3,7 +3,15 @@ package dev.docket.service.grpc
 import ch.qos.logback.classic.Logger
 import ch.qos.logback.classic.spi.ILoggingEvent
 import ch.qos.logback.core.read.ListAppender
+import dev.docket.api.v1.DeclarationReply
+import dev.docket.api.v1.DeclarationServiceGrpc
+import dev.docket.api.v1.GetDeclarationRequest
+import dev.docket.domain.declaration.DeclarationId
 import dev.docket.service.store.StoreIT
+import io.grpc.Metadata
+import io.grpc.MethodDescriptor
+import io.grpc.ServerCall
+import io.grpc.Status
 import io.grpc.Status.Code
 import io.kotest.matchers.collections.shouldHaveSize
 import io.kotest.matchers.shouldBe
@@ -13,6 +21,23 @@ import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.slf4j.LoggerFactory
+import java.util.concurrent.CancellationException
+
+/** Remembers how it ended. */
+private class EndedCall : ServerCall<GetDeclarationRequest, DeclarationReply>() {
+    val ends = mutableListOf<Status>()
+
+    override fun request(numMessages: Int) = Unit
+    override fun sendHeaders(headers: Metadata) = Unit
+    override fun sendMessage(message: DeclarationReply) = Unit
+    override fun isCancelled(): Boolean = false
+    override fun getMethodDescriptor(): MethodDescriptor<GetDeclarationRequest, DeclarationReply> =
+        DeclarationServiceGrpc.getGetDeclarationMethod()
+
+    override fun close(status: Status, trailers: Metadata) {
+        ends += status
+    }
+}
 
 /** INTERNAL: an error of the program, which a second try does not repair. */
 class UnexpectedErrorsIT : StoreIT() {
@@ -56,6 +81,30 @@ class UnexpectedErrorsIT : StoreIT() {
         onlyLine() shouldContain "GetDeclaration failed: java.lang.IllegalStateException: "
         onlyLine() shouldContain "the column invoice of declaration 1 cannot be read"
         onlyLine() shouldNotContain "secret"
+    }
+
+    @Test
+    fun `a broken tariff file is not the mistake of the caller, and the log names it in one line`() {
+        service.call { createDeclaration(CREATE) }
+        service.call { approveLine(approveGarments(1)) }
+        whileAssessing = { throw IllegalArgumentException("7612100000.json cannot be used: no\nJSON\r\n at all") }
+        service.refused(Code.INTERNAL) { approveLine(approveTubes(1)) } shouldNotContain "7612100000"
+        onlyLine() shouldContain "ApproveLine failed: java.lang.IllegalArgumentException: 7612100000.json"
+        onlyLine() shouldContain "cannot be used: no JSON at all, at dev.docket."
+        version(DeclarationId(1)) shouldBe 2
+    }
+
+    /** gRPC ends a call with this status when the caller goes away while the store works. */
+    @Test
+    fun `a call that the caller ended keeps its status and is not logged`() {
+        val gone = Status.CANCELLED.withCause(CancellationException("Cancellation received from client"))
+        val call = EndedCall()
+        UnexpectedErrors().interceptCall(call, Metadata()) { watched, _ ->
+            watched.close(gone, Metadata())
+            object : ServerCall.Listener<GetDeclarationRequest>() {}
+        }
+        call.ends shouldBe listOf(gone)
+        written.list shouldHaveSize 0
     }
 
     @Test
