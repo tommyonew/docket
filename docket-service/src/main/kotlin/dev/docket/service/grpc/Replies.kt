@@ -97,12 +97,12 @@ internal fun Assessment.toAmounts(): Amounts {
         vatPence = from.vat.value
         totalPence = from.total.value
         assessedOn = from.on.toString()
-        from.oldTariff()?.let { tariffWarning = mayHaveChanged(it) }
+        from.dayOfOldTariff()?.let { tariffWarning = mayHaveChanged(it) }
     }
 }
 
 /** The day of the oldest tariff file, when that was before the day of the assessment. */
-private fun Assessment.oldTariff(): LocalDate? = lines.minOf { it.source.fetchedOn }.takeIf { it < on }
+private fun Assessment.dayOfOldTariff(): LocalDate? = lines.minOf { it.source.fetchedOn }.takeIf { it < on }
 
 private fun Approval.toMessage(): LineDecision {
     val from = this
