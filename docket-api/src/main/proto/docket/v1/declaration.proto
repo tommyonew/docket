@@ -139,8 +139,10 @@ message Amounts {
   optional int64 duty_pence = 1;
   optional int64 vat_pence = 2;
   optional int64 total_pence = 3;
-  // The day whose tariff counts. Filing works only on this day.
+  // The day for which duty and VAT were worked out. Filing works only on this day.
   string assessed_on = 4;
+  // In English, for the person who confirms the total. Empty when no tariff file is older than assessed_on.
+  string tariff_warning = 5;
 }
 
 // Why a person must decide.

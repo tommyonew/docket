@@ -22,12 +22,20 @@ import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.jsonObject
 import org.junit.jupiter.api.Test
+import java.time.LocalDate
 
 private val printer = JsonFormat.printer().preservingProtoFieldNames()
 
 /** The amounts of SPEC.md 3.4. The JSON of protobuf writes every 64-bit number as a text. */
-private const val AMOUNTS =
+private const val AMOUNTS_OF_THE_DAY =
     """{ "duty_pence": "75600", "vat_pence": "227520", "total_pence": "303120", "assessed_on": "2026-12-27" }"""
+
+/** The invented tariff was fetched a day before the assessment. */
+private const val WARNING =
+    "the tariff may have changed since it was fetched on 2026-12-26, so this answer can be wrong."
+private const val AMOUNTS =
+    """{ "duty_pence": "75600", "vat_pence": "227520", "total_pence": "303120", "assessed_on": "2026-12-27",
+         "tariff_warning": "$WARNING" }"""
 private const val FILED =
     """{ "lrn": "DK000000000123", "filed_at": "2026-12-27T10:00:00Z", "amounts": $AMOUNTS }"""
 private const val MRN = "26GB00000000000009"
@@ -44,6 +52,14 @@ class RepliesTest {
     private fun json(text: String): JsonElement = Json.parseToJsonElement(text)
 
     private fun reply(declaration: Declaration): JsonObject = json(printer.print(declaration.toReply())).jsonObject
+
+    /** The amounts of the two lines, each with a tariff file that was fetched on its own day. */
+    private fun amountsWithFilesOf(vararg fetchedOn: LocalDate): JsonElement {
+        val lines = states.ready.assessment.lines.zip(fetchedOn) { line, day ->
+            line.copy(source = line.source.copy(fetchedOn = day))
+        }
+        return json(printer.print(states.ready.assessment.copy(lines = lines).toAmounts()))
+    }
 
     private fun stateOf(declaration: Declaration): JsonElement = JsonObject(reply(declaration) - COMMON)
 
@@ -89,9 +105,27 @@ class RepliesTest {
         stateOf(ready) shouldBe json(
             """
             { "ready": { "amounts": { "duty_pence": "0", "vat_pence": "0", "total_pence": "0",
-                                      "assessed_on": "2026-12-27" } } }
+                                      "assessed_on": "2026-12-27", "tariff_warning": "$WARNING" } } }
             """,
         )
+    }
+
+    @Test
+    fun `amounts from tariff files of the same day have no warning`() {
+        amountsWithFilesOf(DAY, DAY) shouldBe json(AMOUNTS_OF_THE_DAY)
+    }
+
+    @Test
+    fun `a tariff file that is newer than the assessment is no reason for the warning`() {
+        amountsWithFilesOf(DAY.plusDays(1), DAY) shouldBe json(AMOUNTS_OF_THE_DAY)
+        amountsWithFilesOf(DAY.plusDays(1), DAY.plusDays(1)) shouldBe json(AMOUNTS_OF_THE_DAY)
+    }
+
+    @Test
+    fun `one older tariff file is enough for the warning, and it names the oldest`() {
+        listOf(DAY.minusDays(3) to DAY, DAY to DAY.minusDays(3), DAY.minusDays(1) to DAY.minusDays(3)).forEach {
+            amountsWithFilesOf(it.first, it.second) shouldBe json(AMOUNTS.replace("2026-12-26", "2026-12-24"))
+        }
     }
 
     @Test

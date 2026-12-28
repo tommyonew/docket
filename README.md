@@ -74,7 +74,7 @@ grpcurl -plaintext -d '{ "declaration_id": 1, "line": 1, "decision": { "code": "
   127.0.0.1:9090 docket.v1.DeclarationService/ApproveLine
 ```
 
-The declaration is now `ready` with a total of 217600 pence. File it with another total, and the service refuses and names both. With the right one it is `filing`:
+The declaration is now `ready` with a total of 217600 pence. The saved tariff file is from an earlier day, so the reply also has a `tariff_warning`, like `make explain`. File it with another total, and the service refuses and names both. With the right one it is `filing`:
 
 ```bash
 grpcurl -plaintext -d '{ "declaration_id": 1, "confirmed_total_pence": 217600, "filed_by": "Kim Sample" }' \

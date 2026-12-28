@@ -25,7 +25,9 @@ import dev.docket.domain.declaration.Sent
 import dev.docket.domain.duty.Approval
 import dev.docket.domain.duty.Assessment
 import dev.docket.domain.duty.Invoice
+import dev.docket.service.explain.mayHaveChanged
 import java.time.Instant
+import java.time.LocalDate
 import dev.docket.api.v1.Invoice as InvoiceMessage
 
 /** Sets the one message of the state, so a caller never sees a value that the state does not have. */
@@ -95,8 +97,12 @@ internal fun Assessment.toAmounts(): Amounts {
         vatPence = from.vat.value
         totalPence = from.total.value
         assessedOn = from.on.toString()
+        from.dayOfOldTariff()?.let { tariffWarning = mayHaveChanged(it) }
     }
 }
+
+/** The day of the oldest tariff file, when that was before the day of the assessment. */
+private fun Assessment.dayOfOldTariff(): LocalDate? = lines.minOf { it.source.fetchedOn }.takeIf { it < on }
 
 private fun Approval.toMessage(): LineDecision {
     val from = this
