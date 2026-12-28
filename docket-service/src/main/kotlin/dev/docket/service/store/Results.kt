@@ -6,6 +6,7 @@ import dev.docket.domain.declaration.Filing
 import dev.docket.domain.declaration.Open
 import dev.docket.domain.declaration.Sent
 import dev.docket.domain.money.Pence
+import dev.docket.domain.tariff.CommodityCode
 import java.time.LocalDate
 
 /** Only [Created] has stored something. The same is true for [ApproveResult.Approved] and [FileResult.Filed]. */
@@ -27,6 +28,9 @@ sealed interface ApproveResult {
     data object NoDeclaration : ApproveResult
 
     data object NoSuchLine : ApproveResult
+
+    /** Nothing is stored. The file is from after [today], so measures that ended in between are not in it. */
+    data class TariffTooNew(val code: CommodityCode, val fetchedOn: LocalDate, val today: LocalDate) : ApproveResult
 
     /** Someone else was faster. The caller must read the declaration again. */
     data object ChangedMeanwhile : ApproveResult

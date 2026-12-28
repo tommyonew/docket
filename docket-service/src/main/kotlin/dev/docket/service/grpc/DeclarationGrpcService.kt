@@ -35,6 +35,7 @@ class DeclarationGrpcService(private val store: DeclarationStore) : DeclarationS
             is ApproveResult.AlreadyFiled -> throw alreadyFiled(result.declaration)
             ApproveResult.NoDeclaration -> throw noDeclaration(wish.id)
             ApproveResult.NoSuchLine -> throw noSuchLine(wish.id, wish.line)
+            is ApproveResult.TariffTooNew -> throw tariffTooNew(result)
             ApproveResult.ChangedMeanwhile -> throw changedMeanwhile(wish.id)
         }
     }

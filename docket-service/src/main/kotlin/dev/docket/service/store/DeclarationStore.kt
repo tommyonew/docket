@@ -13,6 +13,7 @@ import dev.docket.domain.duty.Approval
 import dev.docket.domain.duty.Invoice
 import dev.docket.domain.money.Pence
 import dev.docket.domain.tariff.Tariff
+import dev.docket.domain.tariff.TariffEntry
 import org.slf4j.LoggerFactory
 import org.springframework.stereotype.Component
 import org.springframework.transaction.support.TransactionOperations
@@ -68,7 +69,12 @@ class DeclarationStore(
     private fun approveOpen(seen: Stored, open: Open, line: Int, approval: Approval): ApproveResult {
         if (open.invoice.lines.none { it.number == line }) return ApproveResult.NoSuchLine
         val now = clock.now()
-        val next = open.approve(line, approval, tariff, now.day())
+        val today = now.day()
+        val used = mutableListOf<TariffEntry>()
+        val next = open.approve(line, approval, { code -> tariff.find(code)?.also(used::add) }, today)
+        used.firstOrNull { it.source.fetchedOn > today }?.let {
+            return ApproveResult.TariffTooNew(it.code, it.source.fetchedOn, today)
+        }
         val isStored = declarations.update(seen, next, Actor(approval.approvedBy), now)
         return if (isStored) ApproveResult.Approved(next) else ApproveResult.ChangedMeanwhile
     }
