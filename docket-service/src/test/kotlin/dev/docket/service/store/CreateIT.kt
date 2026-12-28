@@ -2,6 +2,9 @@ package dev.docket.service.store
 
 import dev.docket.domain.declaration.DeclarationId
 import dev.docket.domain.declaration.newDraft
+import dev.docket.domain.money.Pence
+import dev.docket.domain.tariff.Origin
+import io.kotest.assertions.withClue
 import io.kotest.matchers.collections.shouldHaveSize
 import io.kotest.matchers.shouldBe
 import org.junit.jupiter.api.Test
@@ -10,6 +13,19 @@ import java.util.concurrent.CyclicBarrier
 import java.util.concurrent.Executors
 
 private const val CALLERS = 6
+
+/** Each one differs from the stored invoice in one place only, so no part of it can be left out of the comparison. */
+private val OTHER_INVOICES = INVOICE.lines.let { (tubes, garments) ->
+    listOf(
+        INVOICE.copy(reference = "INV-8"),
+        INVOICE.copy(transportToBorder = Pence(50_001)),
+        INVOICE.copy(costsAfterBorder = Pence(12_001)),
+        INVOICE.copy(lines = listOf(tubes)),
+        INVOICE.copy(lines = listOf(tubes, garments.copy(value = Pence(200_001)))),
+        INVOICE.copy(lines = listOf(tubes, garments.copy(description = "coated coats"))),
+        INVOICE.copy(lines = listOf(tubes, garments.copy(origin = Origin("CN")))),
+    )
+}
 
 class CreateIT : StoreIT() {
     private val first = DeclarationId(1)
@@ -51,8 +67,9 @@ class CreateIT : StoreIT() {
     @Test
     fun `another invoice with the same request id is an error`() {
         created()
-        val other = INVOICE.copy(reference = "INV-8")
-        store.create(RequestId("r-1"), other, ALEX) shouldBe CreateResult.OtherInvoice
+        OTHER_INVOICES.forEach { other ->
+            withClue(other) { store.create(RequestId("r-1"), other, ALEX) shouldBe CreateResult.OtherInvoice }
+        }
         store.find(first) shouldBe newDraft(first, INVOICE)
         count("declaration") shouldBe 1
         count("history") shouldBe 1
