@@ -70,11 +70,11 @@ class DeclarationStore(
         if (open.invoice.lines.none { it.number == line }) return ApproveResult.NoSuchLine
         val now = clock.now()
         val today = now.day()
+        // Filled while the domain looks into the tariff, so it has what was really used, and nothing for a draft.
         val used = mutableListOf<TariffEntry>()
         val next = open.approve(line, approval, { code -> tariff.find(code)?.also(used::add) }, today)
-        used.firstOrNull { it.source.fetchedOn > today }?.let {
-            return ApproveResult.TariffTooNew(it.code, it.source.fetchedOn, today)
-        }
+        val tooNew = used.firstOrNull { it.source.fetchedOn > today }
+        if (tooNew != null) return ApproveResult.TariffTooNew(tooNew.code, tooNew.source.fetchedOn, today)
         val isStored = declarations.update(seen, next, Actor(approval.approvedBy), now)
         return if (isStored) ApproveResult.Approved(next) else ApproveResult.ChangedMeanwhile
     }
