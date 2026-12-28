@@ -33,6 +33,9 @@ springBoot {
     mainClass = "dev.docket.service.DocketApplicationKt"
 }
 
+// The folder with the tariff files is written from here in the settings.
+tasks.bootRun { workingDir = rootDir }
+
 tasks.register<JavaExec>("explain") {
     group = "application"
     description = "Explains the duty on one line of goods. Easier to call as make explain."

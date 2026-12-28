@@ -2,7 +2,7 @@
 JAVA_HOME ?= $(shell brew --prefix openjdk@17)/libexec/openjdk.jdk/Contents/Home
 export JAVA_HOME
 
-.PHONY: test verify explain record no-other-test-run
+.PHONY: test verify run explain record no-other-test-run
 
 # Every gate that needs no Docker.
 test:
@@ -14,6 +14,10 @@ verify: no-other-test-run
 	DOCKER_HOST="$${DOCKER_HOST:-$$(docker context inspect --format '{{.Endpoints.docker.Host}}')}" \
 	TESTCONTAINERS_DOCKER_SOCKET_OVERRIDE=/var/run/docker.sock \
 	./gradlew ktlintCheck test integrationTest koverVerify
+
+# The service on 127.0.0.1:9090, until Ctrl-C. The README says how to start the database that it needs.
+run:
+	@./gradlew --quiet :docket-service:bootRun
 
 # make explain CODE=7612100000 ORIGIN=US VALUE=8000 DOCS=Y053,Y956,Y976
 # Reads the saved files only. The day is ON=2026-12-26, or today in UTC, like the day in the files.
