@@ -2,7 +2,9 @@ package dev.docket.service.store
 
 import dev.docket.domain.declaration.DeclarationId
 import dev.docket.domain.duty.Approval
+import dev.docket.domain.tariff.CommodityCode
 import dev.docket.domain.tariff.Tariff
+import dev.docket.domain.tariff.TariffEntry
 import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.matchers.string.shouldContain
 import io.kotest.matchers.types.shouldBeInstanceOf
@@ -10,6 +12,7 @@ import org.junit.jupiter.api.AfterEach
 import org.springframework.core.NestedRuntimeException
 import java.time.Clock
 import java.time.Instant
+import java.time.LocalDate
 import java.time.ZoneId
 import java.time.ZoneOffset
 import java.util.concurrent.CompletableFuture
@@ -35,11 +38,20 @@ abstract class StoreIT : DatabaseIT() {
     /** What happens while somebody looks into the tariff, which is after the row was read. */
     protected var whileAssessing: () -> Unit = {}
 
+    /** The day on which the file of a code was fetched, when it is another one than in [TARIFF]. */
+    internal val fetchedOn = mutableMapOf<CommodityCode, LocalDate>()
+
+    private fun find(code: CommodityCode): TariffEntry? {
+        val entry = TARIFF.find(code)
+        val day = fetchedOn[code] ?: return entry
+        return entry?.copy(source = entry.source.copy(fetchedOn = day))
+    }
+
     protected val store = DeclarationStore(
         DeclarationRows(jdbc),
         SendOrderRows(jdbc),
         transactions,
-        Tariff { code -> TARIFF.find(code).also { whileAssessing() } },
+        Tariff { code -> find(code).also { whileAssessing() } },
         clock,
     )
 
