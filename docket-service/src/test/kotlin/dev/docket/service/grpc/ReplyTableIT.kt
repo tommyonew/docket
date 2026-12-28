@@ -183,6 +183,16 @@ class ReplyTableIT : StoreIT() {
     }
 
     @Test
+    fun `OK - a draft uses no tariff file yet, so one of a later day stops only the approval that would use it`() {
+        service.call { createDeclaration(CREATE) }
+        fetchedOn[GARMENTS] = DAY.plusDays(1)
+        service.call { approveLine(approveGarments(1)) }.stateCase shouldBe StateCase.DRAFT
+        version(first) shouldBe 2
+        service.refused(Code.FAILED_PRECONDITION) { approveLine(approveTubes(1)) } shouldContain "6113009000"
+        version(first) shouldBe 2
+    }
+
+    @Test
     fun `ABORTED - someone changed the declaration at the same time`() {
         readyReply()
         whileAssessing = {
