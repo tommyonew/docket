@@ -29,13 +29,13 @@ class DeclarationGrpcService(private val store: DeclarationStore) : DeclarationS
     }
 
     override suspend fun approveLine(request: ApproveLineRequest): DeclarationReply {
-        val decision = fromRequest { request.toDecision() }
-        return when (val result = inDatabase { store.approve(decision.id, decision.line, decision.approval) }) {
+        val wish = fromRequest { request.toWish() }
+        return when (val result = inDatabase { store.approve(wish.id, wish.line, wish.approval) }) {
             is ApproveResult.Approved -> result.declaration.toReply()
             is ApproveResult.AlreadyFiled -> throw alreadyFiled(result.declaration)
-            ApproveResult.NoDeclaration -> throw noDeclaration(decision.id)
-            ApproveResult.NoSuchLine -> throw noSuchLine(decision.id, decision.line)
-            ApproveResult.ChangedMeanwhile -> throw changedMeanwhile(decision.id)
+            ApproveResult.NoDeclaration -> throw noDeclaration(wish.id)
+            ApproveResult.NoSuchLine -> throw noSuchLine(wish.id, wish.line)
+            ApproveResult.ChangedMeanwhile -> throw changedMeanwhile(wish.id)
         }
     }
 

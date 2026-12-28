@@ -19,7 +19,7 @@ import dev.docket.api.v1.InvoiceLine as LineMessage
 
 internal class Creation(val requestId: RequestId, val invoice: Invoice, val by: Actor)
 
-internal class Decision(val id: DeclarationId, val line: Int, val approval: Approval)
+internal class ApprovalWish(val id: DeclarationId, val line: Int, val approval: Approval)
 
 internal class FilingWish(val id: DeclarationId, val confirmedTotal: Pence, val by: Actor)
 
@@ -38,13 +38,13 @@ internal fun CreateDeclarationRequest.toCreation(): Creation {
     return Creation(RequestId(requestId), invoice.toInvoice(), Actor(createdBy))
 }
 
-internal fun ApproveLineRequest.toDecision(): Decision {
+internal fun ApproveLineRequest.toWish(): ApprovalWish {
     require(hasDeclarationId()) { missing("declaration_id") }
     require(hasLine()) { missing("line") }
     require(hasDecision()) { missing("decision") }
     val documents = decision.documentsList.map(::DocumentCode).toSet()
     val approval = Approval(CommodityCode(decision.code), documents, decision.approvedBy)
-    return Decision(DeclarationId(declarationId), line, approval)
+    return ApprovalWish(DeclarationId(declarationId), line, approval)
 }
 
 internal fun FileDeclarationRequest.toWish(): FilingWish {
