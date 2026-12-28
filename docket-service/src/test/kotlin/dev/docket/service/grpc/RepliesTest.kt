@@ -116,6 +116,12 @@ class RepliesTest {
     }
 
     @Test
+    fun `a tariff file that is newer than the assessment is no reason for the warning`() {
+        amountsWithFilesOf(DAY.plusDays(1), DAY) shouldBe json(AMOUNTS_OF_THE_DAY)
+        amountsWithFilesOf(DAY.plusDays(1), DAY.plusDays(1)) shouldBe json(AMOUNTS_OF_THE_DAY)
+    }
+
+    @Test
     fun `one older tariff file is enough for the warning, and it names the oldest`() {
         listOf(DAY.minusDays(3) to DAY, DAY to DAY.minusDays(3), DAY.minusDays(1) to DAY.minusDays(3)).forEach {
             amountsWithFilesOf(it.first, it.second) shouldBe json(AMOUNTS.replace("2026-12-26", "2026-12-24"))
