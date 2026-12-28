@@ -6,6 +6,7 @@ import dev.docket.domain.duty.Reason
 import dev.docket.domain.money.Pence
 import dev.docket.domain.money.plus
 import dev.docket.domain.tariff.TariffEntry
+import java.time.LocalDate
 import java.util.Locale
 
 private const val NOT_CLAIMED = "Not claimed, because only a person can say that it applies:"
@@ -15,7 +16,7 @@ private const val LICENCE =
 /** The parts of the answer, with an empty line between them. */
 internal fun explanation(question: Question, entry: TariffEntry?, assessed: Assessed): String = buildList {
     add(goods(question, entry))
-    if (entry != null && question.on > entry.source.fetchedOn) add(mayHaveChanged(entry))
+    if (entry != null && question.on > entry.source.fetchedOn) add("Warning: ${mayHaveChanged(entry.source.fetchedOn)}")
     when (assessed) {
         is Assessed.Done -> assessed.assessment.lines.forEach { line ->
             add(amounts(line))
@@ -36,9 +37,8 @@ internal fun tooEarly(question: Question, entry: TariffEntry): String {
         "$fetchedOn, and measures that ended before then are not in it. Ask for $fetchedOn or a later day."
 }
 
-private fun mayHaveChanged(entry: TariffEntry): String =
-    "Warning: the tariff may have changed since it was fetched on ${entry.source.fetchedOn}, " +
-        "so this answer can be wrong."
+internal fun mayHaveChanged(fetchedOn: LocalDate): String =
+    "the tariff may have changed since it was fetched on $fetchedOn, so this answer can be wrong."
 
 private fun goods(question: Question, entry: TariffEntry?): String {
     val line = question.invoice.lines.single()
