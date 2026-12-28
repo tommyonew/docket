@@ -5,6 +5,8 @@ import dev.docket.domain.declaration.Open
 import dev.docket.domain.declaration.Sent
 import dev.docket.domain.declaration.toSnapshot
 import dev.docket.domain.money.Pence
+import dev.docket.service.explain.endedMeasuresAreMissing
+import dev.docket.service.store.ApproveResult
 import dev.docket.service.store.FileResult
 import io.grpc.Status
 import io.grpc.StatusException
@@ -51,6 +53,12 @@ internal fun otherDay(id: DeclarationId, days: FileResult.OtherDay): StatusExcep
         "declaration ${id.value} was assessed on ${days.assessedOn}, and today is ${days.today}. " +
             "Nothing was filed. Approve any line again, and confirm the new total.",
     )
+
+/** The clock or the file is wrong, and the caller can repair neither. */
+internal fun tariffTooNew(found: ApproveResult.TariffTooNew): StatusException = Status.FAILED_PRECONDITION.saying(
+    "there is no assessment for ${found.today}. ${endedMeasuresAreMissing(found.code, found.fetchedOn)} " +
+        "Nothing was stored.",
+)
 
 internal fun changedMeanwhile(id: DeclarationId): StatusException =
     Status.ABORTED.saying("someone changed declaration ${id.value} at the same time. Read it again.")

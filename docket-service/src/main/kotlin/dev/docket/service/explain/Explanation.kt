@@ -5,6 +5,7 @@ import dev.docket.domain.duty.LineAssessment
 import dev.docket.domain.duty.Reason
 import dev.docket.domain.money.Pence
 import dev.docket.domain.money.plus
+import dev.docket.domain.tariff.CommodityCode
 import dev.docket.domain.tariff.TariffEntry
 import java.time.LocalDate
 import java.util.Locale
@@ -16,7 +17,8 @@ private const val LICENCE =
 /** The parts of the answer, with an empty line between them. */
 internal fun explanation(question: Question, entry: TariffEntry?, assessed: Assessed): String = buildList {
     add(goods(question, entry))
-    if (entry != null && question.on > entry.source.fetchedOn) add("Warning: ${mayHaveChanged(entry.source.fetchedOn)}")
+    val fetchedOn = entry?.source?.fetchedOn
+    if (fetchedOn != null && question.on > fetchedOn) add("Warning: ${oldTariffWarning(fetchedOn)}")
     when (assessed) {
         is Assessed.Done -> assessed.assessment.lines.forEach { line ->
             add(amounts(line))
@@ -33,11 +35,14 @@ internal fun explanation(question: Question, entry: TariffEntry?, assessed: Asse
 /** A file has the measures of the day on which it was fetched, so for an earlier day some can be missing. */
 internal fun tooEarly(question: Question, entry: TariffEntry): String {
     val fetchedOn = entry.source.fetchedOn
-    return "There is no answer for ${question.on}. The tariff file of ${entry.code.digits} was fetched on " +
-        "$fetchedOn, and measures that ended before then are not in it. Ask for $fetchedOn or a later day."
+    return "There is no answer for ${question.on}. ${endedMeasuresAreMissing(entry.code, fetchedOn)} " +
+        "Ask for $fetchedOn or a later day."
 }
 
-internal fun mayHaveChanged(fetchedOn: LocalDate): String =
+internal fun endedMeasuresAreMissing(code: CommodityCode, fetchedOn: LocalDate): String =
+    "The tariff file of ${code.digits} was fetched on $fetchedOn, and measures that ended before then are not in it."
+
+internal fun oldTariffWarning(fetchedOn: LocalDate): String =
     "the tariff may have changed since it was fetched on $fetchedOn, so this answer can be wrong."
 
 private fun goods(question: Question, entry: TariffEntry?): String {

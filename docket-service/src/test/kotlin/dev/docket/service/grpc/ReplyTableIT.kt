@@ -5,6 +5,8 @@ import dev.docket.api.v1.DeclarationReply.StateCase
 import dev.docket.api.v1.copy
 import dev.docket.domain.declaration.DeclarationId
 import dev.docket.service.store.Change
+import dev.docket.service.store.DAY
+import dev.docket.service.store.GARMENTS
 import dev.docket.service.store.StoreIT
 import io.grpc.Status.Code
 import io.kotest.assertions.withClue
@@ -14,6 +16,7 @@ import io.kotest.matchers.string.shouldNotContain
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Test
 import java.time.Duration
+import java.time.Instant
 
 /**
  * The reply table of SPEC.md 5.1. Three of its rows have a class of their own: INVALID_ARGUMENT is in [WrongRequestIT],
@@ -148,6 +151,45 @@ class ReplyTableIT : StoreIT() {
         count("send_order") shouldBe 0
         service.call { approveLine(approveTubes(1)) }.ready.amounts.assessedOn shouldBe "2026-12-28"
         service.call { fileDeclaration(file(1)) }.stateCase shouldBe StateCase.FILING
+    }
+
+    @Test
+    fun `FAILED_PRECONDITION - a tariff file of a later day than today gives no amount, and nothing is stored`() {
+        service.call { createDeclaration(CREATE) }
+        val draft = service.call { approveLine(approveGarments(1)) }
+        clock.time = Instant.parse("2026-12-25T23:59:59Z")
+        val text = service.refused(Code.FAILED_PRECONDITION) { approveLine(approveTubes(1)) }
+        text shouldContain "no assessment for 2026-12-25"
+        text shouldContain "The tariff file of 7612100000 was fetched on 2026-12-26"
+        text shouldContain "Nothing was stored"
+        service.call { getDeclaration(get(1)) } shouldBe draft
+        version(first) shouldBe 2
+        clock.time = Instant.parse("2026-12-26T00:00:00Z")
+        service.call { approveLine(approveTubes(1)) }.ready.amounts.assessedOn shouldBe "2026-12-26"
+    }
+
+    @Test
+    fun `FAILED_PRECONDITION - one tariff file of a later day is enough, also when a person must decide first`() {
+        service.call { createDeclaration(CREATE) }
+        service.call { approveLine(approveGarments(1)) }
+        fetchedOn[GARMENTS] = DAY.plusDays(1)
+        val unclear = approveTubes(1).copy { decision = decision.copy { documents.clear() } }
+        listOf(approveTubes(1), unclear).forEach { request ->
+            service.refused(Code.FAILED_PRECONDITION) { approveLine(request) } shouldContain
+                "The tariff file of 6113009000 was fetched on 2026-12-28"
+        }
+        version(first) shouldBe 2
+        count("history") shouldBe 2
+    }
+
+    @Test
+    fun `OK - a draft uses no tariff file yet, so one of a later day stops only the approval that would use it`() {
+        service.call { createDeclaration(CREATE) }
+        fetchedOn[GARMENTS] = DAY.plusDays(1)
+        service.call { approveLine(approveGarments(1)) }.stateCase shouldBe StateCase.DRAFT
+        version(first) shouldBe 2
+        service.refused(Code.FAILED_PRECONDITION) { approveLine(approveTubes(1)) } shouldContain "6113009000"
+        version(first) shouldBe 2
     }
 
     @Test

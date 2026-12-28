@@ -25,7 +25,7 @@ import dev.docket.domain.declaration.Sent
 import dev.docket.domain.duty.Approval
 import dev.docket.domain.duty.Assessment
 import dev.docket.domain.duty.Invoice
-import dev.docket.service.explain.mayHaveChanged
+import dev.docket.service.explain.oldTariffWarning
 import java.time.Instant
 import java.time.LocalDate
 import dev.docket.api.v1.Invoice as InvoiceMessage
@@ -97,7 +97,7 @@ internal fun Assessment.toAmounts(): Amounts {
         vatPence = from.vat.value
         totalPence = from.total.value
         assessedOn = from.on.toString()
-        from.dayOfOldTariff()?.let { tariffWarning = mayHaveChanged(it) }
+        from.dayOfOldTariff()?.let { tariffWarning = oldTariffWarning(it) }
     }
 }
 

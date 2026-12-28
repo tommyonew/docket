@@ -15,7 +15,8 @@ option java_package = "dev.docket.api.v1";
 service DeclarationService {
   // The same request id with the same invoice gives the declaration of the first request.
   rpc CreateDeclaration(CreateDeclarationRequest) returns (DeclarationReply);
-  // A person decides the commodity code of one line and names the documents. Every line is assessed again.
+  // A person decides the commodity code of one line and names the documents. Every line is assessed again. Stores
+  // nothing when that would use a tariff file that was fetched after today.
   rpc ApproveLine(ApproveLineRequest) returns (DeclarationReply);
   // Files nothing when the total is not the one that the person has seen, or when it was worked out on an earlier day.
   rpc FileDeclaration(FileDeclarationRequest) returns (DeclarationReply);
