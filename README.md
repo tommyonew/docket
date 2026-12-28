@@ -2,7 +2,7 @@
 
 Docket is going to be a small customs filing service in Kotlin and Spring Boot. The plan: it takes an invoice, works out UK import duty and VAT, files a declaration with a fake customs office, and follows it until the goods are released.
 
-**This is in progress.** The part that works out duty and VAT is done, and you can try it on the command line. The part that stores declarations is done too, but so far only the tests use it. There is no service to call yet, and nothing is sent to an office.
+**This is in progress.** The part that works out duty and VAT is done, and you can try it on the command line. There is also a gRPC service that stores declarations, works out the amounts and takes the order to file. Nothing is sent to an office yet, so a filed declaration waits.
 
 **Docket will never file anything with a real authority.** The customs office will be a fake one, made for this project. Invoices, companies and people are invented.
 
@@ -10,19 +10,20 @@ Docket is going to be a small customs filing service in Kotlin and Spring Boot. 
 
 - **Explaining an amount.** `make explain` works out the duty and the VAT on one line of goods and gives the reason for each amount. It uses saved files of the real UK tariff for six commodity codes.
 - **Saying when a person must decide.** When a document is missing, a duty goes by weight, or a measure has no rule here, there is no amount. The answer says what a person must decide first.
-- **Duty rules for a whole invoice.** The code splits transport and other costs over several lines without losing a penny. So far only the tests use it with more than one line.
+- **A gRPC service for a whole invoice.** A caller creates a declaration, approves a code for each line, sees the total and files. The caller sends the total that the person saw, and with another total nothing is filed. A missing number is an error and never 0. The code splits transport and other costs over the lines without losing a penny.
 - **The states of a declaration.** From draft to released, each state has only its own moves, so code that files a draft or accepts twice does not compile. A test runs the compiler on files with wrong moves.
-- **Storing a declaration in PostgreSQL.** The same request twice gives one declaration. When two people change the same declaration, one of them gets nothing stored. Filing writes the new state, the order to send it and the history in one transaction, or nothing at all. The tables refuse a row that does not fit its state, whoever writes it. So far only the tests use the store.
+- **Storing a declaration in PostgreSQL.** The same request twice gives one declaration. When two people change the same declaration, one of them gets nothing stored. Filing writes the new state, the order to send it and the history in one transaction, or nothing at all. The tables refuse a row that does not fit its state, whoever writes it.
 
 ## Still to come
 
-- a gRPC API
 - the fake customs office, filing with it, and reading its notices
 - a demo that runs from the invoice to the release of the goods
 
 [PROGRESS.md](PROGRESS.md) says where the work stands, and has the decisions behind it.
 
 ## Try it
+
+### One line of goods
 
 On a Mac this needs Java 17 from Homebrew (`brew install openjdk@17`), but no Docker. Aluminium tubes from the US, worth £8,000:
 
@@ -50,11 +51,45 @@ Tariff: https://www.trade-tariff.service.gov.uk/api/v2/commodities/7612100000, f
 Contains public sector information licensed under the Open Government Licence v3.0.
 ```
 
-`make test` runs every check that needs no Docker. It uses `jq`, which comes with macOS. Both commands need the network only the first time, when Gradle fetches itself and the libraries.
+### The service
 
-`make verify` adds the tests with a real PostgreSQL. It needs a running Docker, for example [Colima](https://github.com/abiosoft/colima), and starts and removes its own container. When other containers are running, it stops and names them, because two test runs may not fit into the memory. If they only stand by, use `make verify BESIDE=yes`.
+This needs a running Docker and [grpcurl](https://github.com/fullstorydev/grpcurl) (`brew install grpcurl`). Start an empty database and the service:
 
-`make record CODE=7612100000` asks the public tariff service for one code. It saves the answer in `tariff/` only when the service made that answer today, in UTC. The service often sends an older page from its cache. Then the command says so and saves nothing, and you can try again later.
+```bash
+docker run --rm -d --name docket-db -p 127.0.0.1:25432:5432 \
+  -e POSTGRES_DB=docket -e POSTGRES_USER=docket -e POSTGRES_PASSWORD=docket postgres:16.16
+make run
+```
+
+In a second window, send the same tubes as an invoice, and approve a code for the line:
+
+```bash
+grpcurl -plaintext -d '{ "request_id": "try-1", "created_by": "Alex Example",
+  "invoice": { "reference": "INV-7", "transport_to_border_pence": 0, "costs_after_border_pence": 0,
+    "lines": [ { "number": 1, "description": "aluminium tubes", "value_pence": 800000, "origin": "US" } ] } }' \
+  127.0.0.1:9090 docket.v1.DeclarationService/CreateDeclaration
+
+grpcurl -plaintext -d '{ "declaration_id": 1, "line": 1, "decision": { "code": "7612100000",
+  "documents": ["Y053", "Y956", "Y976"], "approved_by": "Alex Example" } }' \
+  127.0.0.1:9090 docket.v1.DeclarationService/ApproveLine
+```
+
+The declaration is now `ready` with a total of 217600 pence. File it with another total, and the service refuses and names both. With the right one it is `filing`:
+
+```bash
+grpcurl -plaintext -d '{ "declaration_id": 1, "confirmed_total_pence": 217600, "filed_by": "Kim Sample" }' \
+  127.0.0.1:9090 docket.v1.DeclarationService/FileDeclaration
+```
+
+`GetDeclaration` and `ExplainDeclaration` take `{ "declaration_id": 1 }`. The service has no sign-in and listens on this computer only. `docker stop docket-db` removes the database with everything in it.
+
+### The checks
+
+`make test` runs every check that needs no Docker. It uses `jq`, which comes with macOS. The first run needs the network, because Gradle fetches itself and the libraries.
+
+`make verify` adds the tests with a real PostgreSQL. It needs a running Docker, for example [Colima](https://github.com/abiosoft/colima), and starts and removes its own container. Docker fetches the image of PostgreSQL once. When other containers are running, it stops and names them, because two test runs may not fit into the memory. If they only stand by, use `make verify BESIDE=yes`.
+
+`make record CODE=7612100000` asks the public tariff service for one code, so it always needs the network. It saves the answer in `tariff/` only when the service made that answer today, in UTC. The service often sends an older page from its cache. Then the command says so and saves nothing, and you can try again later.
 
 ## How it is built
 

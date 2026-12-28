@@ -1,0 +1,204 @@
+syntax = "proto3";
+
+package docket.v1;
+
+import "google/protobuf/timestamp.proto";
+
+option java_multiple_files = true;
+option java_package = "dev.docket.api.v1";
+
+// Takes an invoice, works out duty and VAT, and files a declaration when a person has confirmed the total.
+//
+// Every number is optional, so that a missing one shows. In a request it is an error and never 0, and a reply also
+// writes an amount of 0.
+// Every amount is in whole pence. Days are in UTC and look like 2026-12-28.
+service DeclarationService {
+  // The same request id with the same invoice gives the declaration of the first request.
+  rpc CreateDeclaration(CreateDeclarationRequest) returns (DeclarationReply);
+  // A person decides the commodity code of one line and names the documents. Every line is assessed again.
+  rpc ApproveLine(ApproveLineRequest) returns (DeclarationReply);
+  // Files nothing when the total is not the one that the person has seen, or when it was worked out on an earlier day.
+  rpc FileDeclaration(FileDeclarationRequest) returns (DeclarationReply);
+  rpc GetDeclaration(GetDeclarationRequest) returns (DeclarationReply);
+  // The reason for every amount, or what a person must decide first.
+  rpc ExplainDeclaration(GetDeclarationRequest) returns (ExplainReply);
+}
+
+message CreateDeclarationRequest {
+  // 1 to 64 characters from A-Z, a-z, 0-9, - and _. The caller makes it and keeps it for a second try.
+  string request_id = 1;
+  Invoice invoice = 2;
+  // The name of the person, for the history.
+  string created_by = 3;
+}
+
+message ApproveLineRequest {
+  optional int64 declaration_id = 1;
+  optional int32 line = 2;
+  LineDecision decision = 3;
+}
+
+message FileDeclarationRequest {
+  optional int64 declaration_id = 1;
+  // Duty and VAT together, as the person saw them.
+  optional int64 confirmed_total_pence = 2;
+  // The name of the person, for the history.
+  string filed_by = 3;
+}
+
+message GetDeclarationRequest {
+  optional int64 declaration_id = 1;
+}
+
+message Invoice {
+  string reference = 1;
+  repeated InvoiceLine lines = 2;
+  optional int64 transport_to_border_pence = 3;
+  optional int64 costs_after_border_pence = 4;
+}
+
+message InvoiceLine {
+  // From 1, in order.
+  optional int32 number = 1;
+  string description = 2;
+  optional int64 value_pence = 3;
+  // Two capital letters, for example US.
+  string origin = 4;
+}
+
+// What a person has decided for one line.
+message LineDecision {
+  // 10 digits.
+  string code = 1;
+  // Each one is a legal statement of the importer, so the service never adds one.
+  repeated string documents = 2;
+  string approved_by = 3;
+}
+
+message DeclarationReply {
+  optional int64 declaration_id = 1;
+  Invoice invoice = 2;
+  // By the number of the line. A line without a decision is not here.
+  map<int32, LineDecision> decisions = 3;
+  // One message for each state, so nothing in it can be missing or too early.
+  oneof state {
+    Draft draft = 4;
+    NeedsBroker needs_broker = 5;
+    Ready ready = 6;
+    Filing filing = 7;
+    Accepted accepted = 8;
+    Released released = 9;
+    Refused refused = 10;
+  }
+
+  // A line has no decision yet.
+  message Draft {}
+
+  // A person must decide something first.
+  message NeedsBroker {
+    repeated Reason reasons = 1;
+  }
+
+  // A person can confirm the total.
+  message Ready {
+    Amounts amounts = 1;
+  }
+
+  // On its way to the customs office, which has not answered yet.
+  message Filing {
+    Filed filed = 1;
+  }
+
+  message Accepted {
+    Filed filed = 1;
+    string mrn = 2;
+    google.protobuf.Timestamp accepted_at = 3;
+  }
+
+  message Released {
+    Filed filed = 1;
+    string mrn = 2;
+    google.protobuf.Timestamp accepted_at = 3;
+    google.protobuf.Timestamp released_at = 4;
+  }
+
+  message Refused {
+    Filed filed = 1;
+    repeated string problems = 2;
+  }
+}
+
+// What stays the same from filing on.
+message Filed {
+  string lrn = 1;
+  google.protobuf.Timestamp filed_at = 2;
+  Amounts amounts = 3;
+}
+
+message Amounts {
+  optional int64 duty_pence = 1;
+  optional int64 vat_pence = 2;
+  optional int64 total_pence = 3;
+  // The day whose tariff counts. Filing works only on this day.
+  string assessed_on = 4;
+}
+
+// Why a person must decide.
+message Reason {
+  // Missing when it is about the whole declaration.
+  optional int32 line = 1;
+  Kind kind = 2;
+  // In English, for the person.
+  string text = 3;
+
+  enum Kind {
+    KIND_UNSPECIFIED = 0;
+    CODE_NOT_FOUND = 1;
+    NOT_DECLARABLE = 2;
+    NO_SINGLE_BASE_DUTY = 3;
+    NO_SINGLE_VAT = 4;
+    DUTY_NOT_IN_PERCENT = 5;
+    DOCUMENT_MISSING = 6;
+    UNKNOWN_MEASURE = 7;
+    AMOUNT_TOO_LARGE = 8;
+  }
+}
+
+message ExplainReply {
+  optional int64 declaration_id = 1;
+  oneof explanation {
+    CodesMissing codes_missing = 2;
+    Unclear unclear = 3;
+    Explained explained = 4;
+  }
+
+  message CodesMissing {
+    repeated int32 lines = 1;
+  }
+
+  message Unclear {
+    repeated Reason reasons = 1;
+  }
+
+  message Explained {
+    Amounts amounts = 1;
+    repeated ExplainedLine lines = 2;
+  }
+}
+
+message ExplainedLine {
+  optional int32 number = 1;
+  string code = 2;
+  // In the order of the calculation.
+  repeated Step steps = 3;
+  // Lower rates of the tariff that only a person can claim.
+  repeated string reliefs_not_claimed = 4;
+  string tariff_url = 5;
+  string tariff_fetched_on = 6;
+}
+
+message Step {
+  string label = 1;
+  optional int64 amount_pence = 2;
+  string because = 3;
+}

@@ -12,12 +12,18 @@ dependencies {
     implementation(libs.spring.boot.starter)
     implementation(libs.spring.boot.starter.jdbc)
     implementation(libs.spring.boot.starter.flyway)
+    // It brings the reflection service too, so that grpcurl knows the messages without the .proto file.
+    implementation(libs.spring.boot.starter.grpc.server)
+    implementation(libs.kotlinx.coroutines.core)
     implementation(libs.kotlinx.serialization.json)
+    implementation(project(":docket-api"))
     implementation(project(":docket-domain"))
     runtimeOnly(libs.flyway.postgresql)
     runtimeOnly(libs.postgresql)
 
+    testImplementation(libs.grpc.inprocess)
     testImplementation(libs.postgresql)
+    testImplementation(libs.protobuf.java.util)
     testImplementation(libs.testcontainers.postgresql)
 }
 
@@ -25,6 +31,9 @@ springBoot {
     // `make explain` has a main function of its own.
     mainClass = "dev.docket.service.DocketApplicationKt"
 }
+
+// The folder with the tariff files is written from here in the settings.
+tasks.bootRun { workingDir = rootDir }
 
 tasks.register<JavaExec>("explain") {
     group = "application"

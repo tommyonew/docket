@@ -101,8 +101,8 @@ class DeclarationStore(
     }
 
     private fun filedBefore(sent: Sent, confirmedTotal: Pence): FileResult {
-        val total = sent.assessment.total
-        return if (total == confirmedTotal) FileResult.FiledBefore(sent) else FileResult.OtherTotal(total)
+        val sameTotal = sent.assessment.total == confirmedTotal
+        return if (sameTotal) FileResult.FiledBefore(sent) else FileResult.FiledWithOtherTotal(sent)
     }
 }
 

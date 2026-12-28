@@ -22,7 +22,7 @@ internal fun explanation(question: Question, entry: TariffEntry?, assessed: Asse
             if (line.reliefsNotClaimed.isNotEmpty()) add(list(NOT_CLAIMED, line.reliefsNotClaimed))
         }
 
-        is Assessed.Unclear -> add(list("A person must decide first:", assessed.reasons.map { it.inEnglish(question) }))
+        is Assessed.Unclear -> add(list("A person must decide first:", assessed.reasons.map { it.withHint(question) }))
 
         is Assessed.CodesMissing -> error("the only line has a code")
     }
@@ -60,9 +60,15 @@ private fun amount(label: String, amount: Pence): String = label.padEnd(32) + am
 
 private fun list(title: String, points: List<String>): String = points.joinToString("\n- ", prefix = "$title\n- ")
 
-private fun Reason.inEnglish(question: Question): String = when (this) {
-    is Reason.CodeNotFound ->
-        "There is no tariff file for this code. To fetch one: make record CODE=${question.approval.code.digits}"
+/** Only somebody with this folder can fetch a file. */
+private fun Reason.withHint(question: Question): String {
+    val text = inEnglish()
+    if (this !is Reason.CodeNotFound) return text
+    return "$text To fetch one: make record CODE=${question.approval.code.digits}"
+}
+
+internal fun Reason.inEnglish(): String = when (this) {
+    is Reason.CodeNotFound -> "There is no tariff file for this code."
 
     is Reason.NotDeclarable -> "This is a heading, which is a group of codes. A declaration needs one of its codes."
 

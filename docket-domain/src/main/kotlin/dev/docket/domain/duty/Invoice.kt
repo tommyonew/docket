@@ -11,7 +11,13 @@ private const val MAX_TEXT = 300
 private const val MAX_NAME = 64
 
 /** PostgreSQL cannot keep U+0000, and half of a surrogate pair would come back as another character. */
-public fun String.canBeStored(): Boolean = '\u0000' !in this && Charsets.UTF_8.newEncoder().canEncode(this)
+private fun String.canBeStored(): Boolean = '\u0000' !in this && Charsets.UTF_8.newEncoder().canEncode(this)
+
+/** One rule for the name of a person and for the reference of an invoice. [what] says in the error which one it is. */
+public fun requireName(text: String, what: String) {
+    require(text.isNotBlank() && text.length <= MAX_NAME) { "$what needs 1 to $MAX_NAME characters, not only blanks" }
+    require(text.canBeStored()) { "$what has a character that cannot be stored" }
+}
 
 public data class InvoiceLine(val number: Int, val description: String, val value: Pence, val origin: Origin) {
     init {
@@ -29,7 +35,7 @@ public data class Invoice(
     val costsAfterBorder: Pence,
 ) {
     init {
-        require(reference.canBeStored()) { "the reference has a character that cannot be stored" }
+        requireName(reference, "the reference of the invoice")
         require(lines.size in 1..MAX_LINES) { "an invoice has 1 to $MAX_LINES lines, not ${lines.size}" }
         require(lines.map { it.number } == (1..lines.size).toList()) { "the lines are not numbered from 1 in order" }
         require(lines.sumOf { it.value.value } <= MAX_PENCE) { "all lines together are more than $MAX_PENCE pence" }
@@ -39,8 +45,6 @@ public data class Invoice(
 /** What a person has decided for one line. */
 public data class Approval(val code: CommodityCode, val documents: Set<DocumentCode>, val approvedBy: String) {
     init {
-        require(approvedBy.isNotBlank() && approvedBy.length <= MAX_NAME && approvedBy.canBeStored()) {
-            "an approval needs the name of a person with 1 to $MAX_NAME characters"
-        }
+        requireName(approvedBy, "the name of the person")
     }
 }

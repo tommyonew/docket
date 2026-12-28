@@ -3,6 +3,7 @@ package dev.docket.domain.duty
 import dev.docket.domain.money.Pence
 import io.kotest.assertions.throwables.shouldNotThrowAny
 import io.kotest.assertions.throwables.shouldThrow
+import io.kotest.matchers.shouldBe
 import org.junit.jupiter.api.Test
 
 class InvoiceTest {
@@ -40,6 +41,16 @@ class InvoiceTest {
     }
 
     @Test
+    fun `an invoice has a reference with 1 to 64 characters, not only blanks`() {
+        val valid = invoice(line(1, 100))
+        shouldNotThrowAny { valid.copy(reference = "x".repeat(64)) }
+        listOf("", " \t", "x".repeat(65)).forEach { reference ->
+            shouldThrow<IllegalArgumentException> { valid.copy(reference = reference) }.message shouldBe
+                "the reference of the invoice needs 1 to 64 characters, not only blanks"
+        }
+    }
+
+    @Test
     fun `an approval has the name of a person with 1 to 64 characters`() {
         shouldNotThrowAny { Approval(CODE_A, emptySet(), "x".repeat(64)) }
         shouldThrow<IllegalArgumentException> { Approval(CODE_A, emptySet(), " ") }
@@ -51,7 +62,8 @@ class InvoiceTest {
         val valid = invoice(line(1, 100))
         shouldThrow<IllegalArgumentException> { valid.copy(reference = "INV\u0000") }
         shouldThrow<IllegalArgumentException> { valid.lines.single().copy(description = "tubes\u0000") }
-        shouldThrow<IllegalArgumentException> { Approval(CODE_A, emptySet(), "Alex\u0000") }
+        shouldThrow<IllegalArgumentException> { Approval(CODE_A, emptySet(), "Alex\u0000") }.message shouldBe
+            "the name of the person has a character that cannot be stored"
     }
 
     @Test
