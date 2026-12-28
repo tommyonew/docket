@@ -36,43 +36,53 @@ internal class MovedClock(var time: Instant) : Clock() {
 internal class NamedFaults : Faults {
     val sending = mutableMapOf<Int, SendFault>()
     var course = Course(isRefused = false, fault = null)
+    var isBroken = false
+    val copies = mutableListOf<Int>()
 
-    override fun ofSending(lrn: String, attempt: Int): SendFault? = sending[attempt]
-    override fun courseOf(lrn: String, copy: Int): Course = course
+    override fun ofSending(lrn: String, attempt: Int): SendFault? {
+        check(!isBroken) { "a broken plan" }
+        return sending[attempt]
+    }
+    override fun courseOf(lrn: String, copy: Int): Course = course.also { copies += copy }
 }
 
 internal class Answer(val status: Int, val body: String)
 
-/** A running office, and a client that sees only what comes over the network. */
-abstract class OfficeTest {
-    internal val clock = MovedClock(START)
-    internal val faults = NamedFaults()
-    internal val office = OfficeServer(port = 0, clock, faults)
-    private val client = HttpClient.newHttpClient()
-
-    @AfterEach
-    fun stop() = office.close()
+/** Sees only what comes over the network. */
+internal class Client(private val office: OfficeServer) {
+    private val http = HttpClient.newHttpClient()
 
     private fun request(path: String) =
         HttpRequest.newBuilder(URI("http", null, "127.0.0.1", office.address.port, null, null, null).resolve(path))
 
     private fun answerTo(request: HttpRequest): Answer =
-        client.send(request, BodyHandlers.ofString()).let { Answer(it.statusCode(), it.body()) }
+        http.send(request, BodyHandlers.ofString()).let { Answer(it.statusCode(), it.body()) }
 
     /** The client gives up after [patience]. It is real time, and only a fault makes it pass. */
-    internal fun send(body: String = declaration(), patience: Duration = Duration.ofSeconds(5)): Int =
+    fun send(body: String = declaration(), patience: Duration = Duration.ofSeconds(5)): Int =
         answerTo(request("/declarations").POST(HttpRequest.BodyPublishers.ofString(body)).timeout(patience).build())
             .status
 
-    internal fun get(path: String): Answer = answerTo(request(path).timeout(Duration.ofSeconds(5)).build())
+    fun get(path: String): Answer = answerTo(request(path).timeout(Duration.ofSeconds(5)).build())
 
-    internal fun books(): List<Entry> = get("/books").let {
+    fun books(): List<Entry> = get("/books").let {
         it.status shouldBe 200
         Json.decodeFromString(it.body)
     }
 
-    internal fun notices(after: Long = 0): List<Notice> = get("/notices?after=$after").let {
+    fun notices(after: Long = 0): List<Notice> = get("/notices?after=$after").let {
         it.status shouldBe 200
         Json.decodeFromString(it.body)
     }
+}
+
+/** A running office with a clock that the test moves and the faults that it names. */
+abstract class OfficeTest {
+    internal val clock = MovedClock(START)
+    internal val faults = NamedFaults()
+    internal val office = OfficeServer(port = 0, clock, faults)
+    internal val client = Client(office)
+
+    @AfterEach
+    fun stop() = office.close()
 }

@@ -2,7 +2,7 @@
 JAVA_HOME ?= $(shell brew --prefix openjdk@17)/libexec/openjdk.jdk/Contents/Home
 export JAVA_HOME
 
-.PHONY: test verify run explain record no-other-test-run
+.PHONY: test verify run office explain record no-other-test-run
 
 # Every gate that needs no Docker.
 test:
@@ -18,6 +18,12 @@ verify: no-other-test-run
 # The service on 127.0.0.1:9090, until Ctrl-C. The README says how to start the database that it needs.
 run:
 	@./gradlew --quiet :docket-service:bootRun
+
+# The fake customs office on 127.0.0.1:9191, until Ctrl-C. Another seed gives other faults: make office SEED=7
+SEED = 1
+PORT = 9191
+office:
+	@./gradlew --quiet :fake-office:office --args='$(SEED) $(PORT)'
 
 # make explain CODE=7612100000 ORIGIN=US VALUE=8000 DOCS=Y053,Y956,Y976
 # Reads the saved files only. The day is ON=2026-12-26, or today in UTC, like the day in the files.

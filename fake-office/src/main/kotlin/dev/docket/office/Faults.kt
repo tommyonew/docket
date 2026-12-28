@@ -4,7 +4,7 @@ import java.time.Duration
 
 /** What goes wrong with one request that brings a declaration. */
 sealed interface SendFault {
-    /** B1: the office never reads it. */
+    /** B1: as if the office never got it. */
     data object LostRequest : SendFault
 
     /** B2: it is stored, but the client hears nothing. */

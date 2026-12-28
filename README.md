@@ -4,7 +4,7 @@ Docket is going to be a small customs filing service in Kotlin and Spring Boot. 
 
 **This is in progress.** The part that works out duty and VAT is done, and you can try it on the command line. There is also a gRPC service that stores declarations, works out the amounts and takes the order to file. Nothing is sent to an office yet, so a filed declaration waits.
 
-**Docket will never file anything with a real authority.** The customs office will be a fake one, made for this project. Invoices, companies and people are invented.
+**Docket will never file anything with a real authority.** The customs office is a fake one, made for this project. Invoices, companies and people are invented.
 
 ## What works today
 
@@ -13,10 +13,11 @@ Docket is going to be a small customs filing service in Kotlin and Spring Boot. 
 - **A gRPC service for a whole invoice.** A caller creates a declaration, approves a code for each line, sees the total and files. The caller sends the total that the person saw, and with another total nothing is filed. A missing number is an error and never 0. The code splits transport and other costs over the lines without losing a penny.
 - **The states of a declaration.** From draft to released, each state has only its own moves, so code that files a draft or accepts twice does not compile. A test runs the compiler on files with wrong moves.
 - **Storing a declaration in PostgreSQL.** The same request twice gives one declaration. When two people change the same declaration, one of them gets nothing stored. Filing writes the new state, the order to send it and the history in one transaction, or nothing at all. The tables refuse a row that does not fit its state, whoever writes it.
+- **A fake customs office that goes wrong.** `make office` starts it. It loses requests and answers, stores a declaration although it said 500, and sends notices twice, late or in the wrong order. The faults come from a seed, so the same declarations meet the same faults again. The service does not send anything to it yet.
 
 ## Still to come
 
-- the fake customs office, filing with it, and reading its notices
+- filing with the fake customs office, and reading its notices
 - a demo that runs from the invoice to the release of the goods
 
 [PROGRESS.md](PROGRESS.md) says where the work stands, and has the decisions behind it.
