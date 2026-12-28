@@ -9,7 +9,8 @@ option java_package = "dev.docket.api.v1";
 
 // Takes an invoice, works out duty and VAT, and files a declaration when a person has confirmed the total.
 //
-// Every number is optional, so that the service can see a missing one. It is an error and never 0.
+// Every number is optional, so that a missing one shows. In a request it is an error and never 0, and a reply also
+// writes an amount of 0.
 // Every amount is in whole pence. Days are in UTC and look like 2026-12-28.
 service DeclarationService {
   // The same request id with the same invoice gives the declaration of the first request.
@@ -75,7 +76,7 @@ message LineDecision {
 }
 
 message DeclarationReply {
-  int64 declaration_id = 1;
+  optional int64 declaration_id = 1;
   Invoice invoice = 2;
   // By the number of the line. A line without a decision is not here.
   map<int32, LineDecision> decisions = 3;
@@ -135,9 +136,9 @@ message Filed {
 }
 
 message Amounts {
-  int64 duty_pence = 1;
-  int64 vat_pence = 2;
-  int64 total_pence = 3;
+  optional int64 duty_pence = 1;
+  optional int64 vat_pence = 2;
+  optional int64 total_pence = 3;
   // The day whose tariff counts. Filing works only on this day.
   string assessed_on = 4;
 }
@@ -164,7 +165,7 @@ message Reason {
 }
 
 message ExplainReply {
-  int64 declaration_id = 1;
+  optional int64 declaration_id = 1;
   oneof explanation {
     CodesMissing codes_missing = 2;
     Unclear unclear = 3;
@@ -186,7 +187,7 @@ message ExplainReply {
 }
 
 message ExplainedLine {
-  int32 number = 1;
+  optional int32 number = 1;
   string code = 2;
   // In the order of the calculation.
   repeated Step steps = 3;
@@ -198,6 +199,6 @@ message ExplainedLine {
 
 message Step {
   string label = 1;
-  int64 amount_pence = 2;
+  optional int64 amount_pence = 2;
   string because = 3;
 }

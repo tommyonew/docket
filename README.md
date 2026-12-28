@@ -85,11 +85,11 @@ grpcurl -plaintext -d '{ "declaration_id": 1, "confirmed_total_pence": 217600, "
 
 ### The checks
 
-`make test` runs every check that needs no Docker. It uses `jq`, which comes with macOS. Every command here needs the network only the first time, when Gradle fetches itself and the libraries.
+`make test` runs every check that needs no Docker. It uses `jq`, which comes with macOS. The first run needs the network, because Gradle fetches itself and the libraries.
 
-`make verify` adds the tests with a real PostgreSQL. It needs a running Docker, for example [Colima](https://github.com/abiosoft/colima), and starts and removes its own container. When other containers are running, it stops and names them, because two test runs may not fit into the memory. If they only stand by, use `make verify BESIDE=yes`.
+`make verify` adds the tests with a real PostgreSQL. It needs a running Docker, for example [Colima](https://github.com/abiosoft/colima), and starts and removes its own container. Docker fetches the image of PostgreSQL once. When other containers are running, it stops and names them, because two test runs may not fit into the memory. If they only stand by, use `make verify BESIDE=yes`.
 
-`make record CODE=7612100000` asks the public tariff service for one code. It saves the answer in `tariff/` only when the service made that answer today, in UTC. The service often sends an older page from its cache. Then the command says so and saves nothing, and you can try again later.
+`make record CODE=7612100000` asks the public tariff service for one code, so it always needs the network. It saves the answer in `tariff/` only when the service made that answer today, in UTC. The service often sends an older page from its cache. Then the command says so and saves nothing, and you can try again later.
 
 ## How it is built
 

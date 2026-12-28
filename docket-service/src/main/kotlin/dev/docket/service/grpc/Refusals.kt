@@ -38,6 +38,13 @@ internal fun otherTotal(id: DeclarationId, confirmed: Pence, total: Pence): Stat
         "the total of declaration ${id.value} is ${total.value} pence and not ${confirmed.value}. Nothing was filed.",
     )
 
+/** A caller that lost the first answer must learn here that the filing did happen. */
+internal fun filedWithOtherTotal(declaration: Sent, confirmed: Pence): StatusException =
+    Status.FAILED_PRECONDITION.saying(
+        "declaration ${declaration.id.value} is already filed with a total of " +
+            "${declaration.assessment.total.value} pence and not ${confirmed.value}. This request changed nothing.",
+    )
+
 /** Only a new approval assesses the declaration for today. */
 internal fun otherDay(id: DeclarationId, days: FileResult.OtherDay): StatusException =
     Status.FAILED_PRECONDITION.saying(
@@ -49,4 +56,4 @@ internal fun changedMeanwhile(id: DeclarationId): StatusException =
     Status.ABORTED.saying("someone changed declaration ${id.value} at the same time. Read it again.")
 
 internal fun unavailable(): StatusException =
-    Status.UNAVAILABLE.saying("the database cannot be reached. Send the same request again.")
+    Status.UNAVAILABLE.saying("the database cannot be used right now. Send the same request again.")

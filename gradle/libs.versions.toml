@@ -35,7 +35,6 @@ spring-boot-starter-flyway = { module = "org.springframework.boot:spring-boot-st
 grpc-inprocess = { module = "io.grpc:grpc-inprocess" }
 grpc-kotlin-stub = { module = "io.grpc:grpc-kotlin-stub" }
 grpc-protobuf = { module = "io.grpc:grpc-protobuf" }
-grpc-services = { module = "io.grpc:grpc-services" }
 protobuf-java-util = { module = "com.google.protobuf:protobuf-java-util" }
 protobuf-kotlin = { module = "com.google.protobuf:protobuf-kotlin" }
 protoc = { module = "com.google.protobuf:protoc", version.ref = "protobuf" }

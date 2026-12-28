@@ -46,6 +46,7 @@ class DeclarationGrpcService(private val store: DeclarationStore) : DeclarationS
             is FileResult.FiledBefore -> result.declaration.toReply()
             is FileResult.NotReady -> throw notReady(result.declaration)
             is FileResult.OtherTotal -> throw otherTotal(wish.id, wish.confirmedTotal, result.total)
+            is FileResult.FiledWithOtherTotal -> throw filedWithOtherTotal(result.declaration, wish.confirmedTotal)
             is FileResult.OtherDay -> throw otherDay(wish.id, result)
             FileResult.NoDeclaration -> throw noDeclaration(wish.id)
             FileResult.ChangedMeanwhile -> throw changedMeanwhile(wish.id)

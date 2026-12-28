@@ -92,7 +92,7 @@ class FileIT : StoreIT() {
         store.file(id, TOTAL, ALEX) shouldBe FileResult.FiledBefore(filing)
         clock.time = NOW.plus(ONE_DAY)
         store.file(id, TOTAL, ALEX) shouldBe FileResult.FiledBefore(filing)
-        store.file(id, Pence(1), ALEX) shouldBe FileResult.OtherTotal(TOTAL)
+        store.file(id, Pence(1), ALEX) shouldBe FileResult.FiledWithOtherTotal(filing)
         store.find(id) shouldBe filing
         version(id) shouldBe 4
         count("send_order") shouldBe 1

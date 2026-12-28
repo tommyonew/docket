@@ -40,8 +40,11 @@ sealed interface FileResult {
 
     data class NotReady(val declaration: Open) : FileResult
 
-    /** The caller confirmed another total than [total]. */
+    /** Nothing is filed, because the caller confirmed another total than [total]. */
     data class OtherTotal(val total: Pence) : FileResult
+
+    /** It was filed before, and its total is not the one that the caller confirmed now. */
+    data class FiledWithOtherTotal(val declaration: Sent) : FileResult
 
     /** The tariff can change every day, so an assessment is only good for filing on its own day. */
     data class OtherDay(val assessedOn: LocalDate, val today: LocalDate) : FileResult

@@ -24,13 +24,14 @@ private val log = LoggerFactory.getLogger(UnexpectedErrors::class.java)
 @Component
 @GlobalServerInterceptor
 class UnexpectedErrors : ServerInterceptor {
-    override fun <Q, A> interceptCall(
-        call: ServerCall<Q, A>,
+    override fun <ReqT, RespT> interceptCall(
+        call: ServerCall<ReqT, RespT>,
         headers: Metadata,
-        next: ServerCallHandler<Q, A>,
-    ): ServerCall.Listener<Q> = next.startCall(Watched(call), headers)
+        next: ServerCallHandler<ReqT, RespT>,
+    ): ServerCall.Listener<ReqT> = next.startCall(Watched(call), headers)
 
-    private class Watched<Q, A>(call: ServerCall<Q, A>) : SimpleForwardingServerCall<Q, A>(call) {
+    private class Watched<ReqT, RespT>(call: ServerCall<ReqT, RespT>) :
+        SimpleForwardingServerCall<ReqT, RespT>(call) {
         override fun close(status: Status, trailers: Metadata) {
             val error = status.cause
             if (status.code != Status.Code.UNKNOWN || error == null) return super.close(status, trailers)

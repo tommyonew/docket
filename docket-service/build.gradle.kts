@@ -12,13 +12,12 @@ dependencies {
     implementation(libs.spring.boot.starter)
     implementation(libs.spring.boot.starter.jdbc)
     implementation(libs.spring.boot.starter.flyway)
+    // It brings the reflection service too, so that grpcurl knows the messages without the .proto file.
     implementation(libs.spring.boot.starter.grpc.server)
     implementation(libs.kotlinx.coroutines.core)
     implementation(libs.kotlinx.serialization.json)
     implementation(project(":docket-api"))
     implementation(project(":docket-domain"))
-    // With it Spring adds the reflection service, so that grpcurl knows the messages without the .proto file.
-    implementation(libs.grpc.services)
     runtimeOnly(libs.flyway.postgresql)
     runtimeOnly(libs.postgresql)
 

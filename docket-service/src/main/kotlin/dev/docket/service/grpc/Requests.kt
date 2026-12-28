@@ -50,7 +50,8 @@ internal fun ApproveLineRequest.toDecision(): Decision {
 internal fun FileDeclarationRequest.toWish(): FilingWish {
     require(hasDeclarationId()) { missing("declaration_id") }
     require(hasConfirmedTotalPence()) { missing("confirmed_total_pence") }
-    return FilingWish(DeclarationId(declarationId), Pence(confirmedTotalPence), Actor(filedBy))
+    val total = named("confirmed_total_pence") { Pence(confirmedTotalPence) }
+    return FilingWish(DeclarationId(declarationId), total, Actor(filedBy))
 }
 
 internal fun GetDeclarationRequest.toId(): DeclarationId {
@@ -62,14 +63,25 @@ private fun InvoiceMessage.toInvoice(): Invoice {
     require(hasTransportToBorderPence()) { missing("transport_to_border_pence") }
     require(hasCostsAfterBorderPence()) { missing("costs_after_border_pence") }
     val read = linesList.mapIndexed { index, line -> line.toLine(place = index + 1) }
-    return Invoice(reference, read, Pence(transportToBorderPence), Pence(costsAfterBorderPence))
+    val transport = named("transport_to_border_pence") { Pence(transportToBorderPence) }
+    val costs = named("costs_after_border_pence") { Pence(costsAfterBorderPence) }
+    return Invoice(reference, read, transport, costs)
 }
 
 /** [place] finds a line that does not say its number. */
 private fun LineMessage.toLine(place: Int): InvoiceLine {
     require(hasNumber()) { missing("number of the $place. line") }
     require(hasValuePence()) { missing("value_pence of line $number") }
-    return InvoiceLine(number, description, Pence(valuePence), Origin(origin))
+    val value = named("value_pence of line $number") { Pence(valuePence) }
+    val from = named("origin of line $number") { Origin(origin) }
+    return InvoiceLine(number, description, value, from)
+}
+
+/** The rule of an amount or an origin does not know in which field the value was, so its error gets the name here. */
+private inline fun <T> named(field: String, read: () -> T): T = try {
+    read()
+} catch (broken: IllegalArgumentException) {
+    throw IllegalArgumentException("$field: ${broken.message}", broken)
 }
 
 /** Trap T6: without this check a missing number would read as 0. */
