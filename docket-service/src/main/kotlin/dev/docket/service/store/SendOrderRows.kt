@@ -36,6 +36,19 @@ SET status = :status, attempts = attempts + 1, next_try_at = :nextTryAt, leased_
 WHERE lrn = :lrn AND status = 'WAITING' AND leased_until = :leasedUntil
 """
 
+private const val SETTLE = """
+UPDATE send_order
+SET status = 'RECEIVED', leased_until = NULL, last_problem = NULL
+WHERE lrn = :lrn AND status <> 'RECEIVED'
+"""
+
+private const val SELECT_FOR_PERSON = """
+SELECT d.id, o.first_sent_at, o.last_problem
+FROM send_order o JOIN declaration d ON d.lrn = o.lrn
+WHERE o.status = 'WITH_PERSON'
+ORDER BY o.first_sent_at, o.lrn
+"""
+
 /** A send order and the stored text that goes to the office. */
 internal class DueOrder(val order: SendOrder, val body: StoredMessage)
 
@@ -75,6 +88,16 @@ class SendOrderRows(private val jdbc: JdbcClient) {
             .update()
         // Without a stored lease the order would be sent again and again.
         check(changed == 1) { "send order ${lrn.text} is not there, so its declaration has another LRN" }
+    }
+
+    internal fun forPerson(): List<OrderForPerson> = jdbc.sql(SELECT_FOR_PERSON).query { row, _ ->
+        OrderForPerson(Lrn(DeclarationId(row.getLong("id"))), row.timeOrNull("first_sent_at"), row.text("last_problem"))
+    }.list()
+
+    /** The office has the declaration for sure. False when that was known. */
+    internal fun settle(lrn: Lrn): Boolean {
+        checkTransaction()
+        return jdbc.sql(SETTLE).param("lrn", lrn.text).update() == 1
     }
 
     /** False when the order is done or somebody else has it now. Then nothing is stored. */

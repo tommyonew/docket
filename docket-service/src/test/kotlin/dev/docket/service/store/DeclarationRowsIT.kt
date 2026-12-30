@@ -48,6 +48,16 @@ class DeclarationRowsIT : DatabaseIT() {
     }
 
     @Test
+    fun `a change that belongs to another declaration is an error of the program`() {
+        store(states.ready)
+        val other = EachState(DeclarationId(124)).filing
+        shouldThrow<IllegalStateException> {
+            inTransaction { rows.update(Stored(states.ready, version = 2), other, ALEX, NOW) }
+        }
+        count("history") shouldBe 2
+    }
+
+    @Test
     fun `nothing is written outside a transaction`() {
         shouldThrow<IllegalStateException> { rows.insert(newDraft(ID, INVOICE), REQUEST, ALEX, NOW) }
         count("declaration") shouldBe 0

@@ -3,6 +3,7 @@ package dev.docket.service.store
 import io.kotest.assertions.throwables.shouldNotThrowAny
 import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.matchers.shouldBe
+import org.flywaydb.core.Flyway
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.springframework.dao.DataIntegrityViolationException
@@ -50,7 +51,10 @@ class OtherTablesIT : DatabaseIT() {
 
     @Test
     fun `there is one cursor, and it starts at 0`() {
-        jdbc.sql("SELECT last_seq FROM notice_cursor").query(Long::class.java).single() shouldBe 0
+        // In tables that no other test has touched.
+        Flyway.configure().dataSource(Database.dataSource).schemas("untouched").load().migrate()
+        jdbc.sql("SELECT last_seq FROM untouched.notice_cursor").query(Long::class.java).single() shouldBe 0
+        jdbc.sql("DROP SCHEMA untouched CASCADE").update()
         refuses("INSERT INTO notice_cursor VALUES (2, 0)")
         refuses("INSERT INTO notice_cursor VALUES (1, 0)")
         refuses("UPDATE notice_cursor SET last_seq = -1")

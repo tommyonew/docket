@@ -10,13 +10,18 @@ private const val MAX_LINES = 99
 private const val MAX_TEXT = 300
 private const val MAX_NAME = 64
 
-/** PostgreSQL cannot keep U+0000, and half of a surrogate pair would come back as another character. */
-private fun String.canBeStored(): Boolean = '\u0000' !in this && Charsets.UTF_8.newEncoder().canEncode(this)
+public const val OFFICE_NAME: String = "office"
 
 /** One rule for the name of a person and for the reference of an invoice. [what] says in the error which one it is. */
 public fun requireName(text: String, what: String) {
     require(text.isNotBlank() && text.length <= MAX_NAME) { "$what needs 1 to $MAX_NAME characters, not only blanks" }
     require(text.canBeStored()) { "$what has a character that cannot be stored" }
+}
+
+/** The history calls the customs office by [OFFICE_NAME], so a person cannot have this name. */
+public fun requirePersonName(text: String) {
+    requireName(text, "the name of the person")
+    require(!text.trim().equals(OFFICE_NAME, ignoreCase = true)) { "'$OFFICE_NAME' is not the name of a person" }
 }
 
 public data class InvoiceLine(val number: Int, val description: String, val value: Pence, val origin: Origin) {
@@ -45,6 +50,6 @@ public data class Invoice(
 /** What a person has decided for one line. */
 public data class Approval(val code: CommodityCode, val documents: Set<DocumentCode>, val approvedBy: String) {
     init {
-        requireName(approvedBy, "the name of the person")
+        requirePersonName(approvedBy)
     }
 }

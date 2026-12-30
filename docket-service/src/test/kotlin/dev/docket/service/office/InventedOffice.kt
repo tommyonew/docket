@@ -42,7 +42,11 @@ internal class NamedFaults : Faults {
         return ofSending.invoke(lrn, attempt)
     }
 
-    override fun courseOf(lrn: String, copy: Int) = Course(isRefused = false, fault = null)
+    /** What the office decides about a declaration, and what goes wrong with its notices. */
+    @Volatile
+    var course: (lrn: String) -> Course = { Course(isRefused = false, fault = null) }
+
+    override fun courseOf(lrn: String, copy: Int): Course = course(lrn)
 }
 
 /** The fake office of this repository, started on any free port. */

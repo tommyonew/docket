@@ -7,17 +7,21 @@ import dev.docket.api.v1.DeclarationServiceGrpcKt.DeclarationServiceCoroutineImp
 import dev.docket.api.v1.ExplainReply
 import dev.docket.api.v1.FileDeclarationRequest
 import dev.docket.api.v1.GetDeclarationRequest
+import dev.docket.api.v1.ListForPersonReply
+import dev.docket.api.v1.ListForPersonRequest
 import dev.docket.domain.declaration.Declaration
 import dev.docket.domain.declaration.DeclarationId
 import dev.docket.service.store.ApproveResult
 import dev.docket.service.store.CreateResult
 import dev.docket.service.store.DeclarationStore
 import dev.docket.service.store.FileResult
+import dev.docket.service.store.PersonStore
 import org.springframework.grpc.server.service.GrpcService
 
 /** Each answer goes out after the commit, because the store gives its result only then. */
 @GrpcService
-class DeclarationGrpcService(private val store: DeclarationStore) : DeclarationServiceCoroutineImplBase() {
+class DeclarationGrpcService(private val store: DeclarationStore, private val forPerson: PersonStore) :
+    DeclarationServiceCoroutineImplBase() {
     override suspend fun createDeclaration(request: CreateDeclarationRequest): DeclarationReply {
         val creation = fromRequest { request.toCreation() }
         val result = inDatabase { store.create(creation.requestId, creation.invoice, creation.by) }
@@ -58,6 +62,9 @@ class DeclarationGrpcService(private val store: DeclarationStore) : DeclarationS
 
     override suspend fun explainDeclaration(request: GetDeclarationRequest): ExplainReply =
         find(request).toExplanation()
+
+    override suspend fun listForPerson(request: ListForPersonRequest): ListForPersonReply =
+        inDatabase { forPerson.list() }.toReply()
 
     private suspend fun find(request: GetDeclarationRequest): Declaration {
         val id: DeclarationId = fromRequest { request.toId() }

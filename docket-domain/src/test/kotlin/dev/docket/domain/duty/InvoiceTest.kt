@@ -74,4 +74,13 @@ class InvoiceTest {
         shouldThrow<IllegalArgumentException> { valid.lines.single().copy(description = "\uDCE6 tubes") }
         shouldThrow<IllegalArgumentException> { Approval(CODE_A, emptySet(), "Alex \uD83D") }
     }
+
+    @Test
+    fun `nobody has the name of the office, because the history could not tell them apart`() {
+        listOf("office", "Office", "OFFICE", " office\t", "\u00A0office").forEach { name ->
+            shouldThrow<IllegalArgumentException> { requirePersonName(name) }
+            shouldThrow<IllegalArgumentException> { approval(CODE_A).copy(approvedBy = name) }
+        }
+        listOf("Office Manager", "officer", "Alex Office").forEach { shouldNotThrowAny { requirePersonName(it) } }
+    }
 }

@@ -75,7 +75,7 @@ class DeclarationStore(
         val next = open.approve(line, approval, { code -> tariff.find(code)?.also(used::add) }, today)
         val tooNew = used.firstOrNull { it.source.fetchedOn > today }
         if (tooNew != null) return ApproveResult.TariffTooNew(tooNew.code, tooNew.source.fetchedOn, today)
-        val isStored = declarations.update(seen, next, Actor(approval.approvedBy), now)
+        val isStored = declarations.update(seen, next, Person(approval.approvedBy), now)
         return if (isStored) ApproveResult.Approved(next) else ApproveResult.ChangedMeanwhile
     }
 

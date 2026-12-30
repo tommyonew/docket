@@ -34,7 +34,7 @@ import java.time.LocalDate
 internal val DAY: LocalDate = LocalDate.of(2026, 12, 27)
 internal val NOW: Instant = Instant.parse("2026-12-27T10:00:00Z")
 internal val TOTAL = Pence(303_120)
-internal val ALEX = Actor("Alex Example")
+internal val ALEX = Person("Alex Example")
 internal val MRN = Mrn("26GB00000000000009")
 internal val PROBLEMS = listOf("The importer is not known.", "Line 2 has no weight.")
 

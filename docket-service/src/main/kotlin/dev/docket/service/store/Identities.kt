@@ -1,6 +1,7 @@
 package dev.docket.service.store
 
-import dev.docket.domain.duty.requireName
+import dev.docket.domain.duty.OFFICE_NAME
+import dev.docket.domain.duty.requirePersonName
 
 private val REQUEST_ID = Regex("[A-Za-z0-9_-]{1,64}")
 
@@ -12,10 +13,19 @@ value class RequestId(val text: String) {
     }
 }
 
-/** Who made a change, for the history: a person, or the office. */
+/** Who made a change, for the history. */
+sealed interface Actor {
+    val name: String
+}
+
 @JvmInline
-value class Actor(val name: String) {
+value class Person(override val name: String) : Actor {
     init {
-        requireName(name, "the name of the person")
+        requirePersonName(name)
     }
+}
+
+/** The customs office. Its notices make a change, and no person does. */
+data object Office : Actor {
+    override val name = OFFICE_NAME
 }

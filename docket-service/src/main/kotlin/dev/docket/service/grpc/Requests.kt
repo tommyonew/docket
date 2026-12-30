@@ -13,6 +13,7 @@ import dev.docket.domain.tariff.CommodityCode
 import dev.docket.domain.tariff.DocumentCode
 import dev.docket.domain.tariff.Origin
 import dev.docket.service.store.Actor
+import dev.docket.service.store.Person
 import dev.docket.service.store.RequestId
 import dev.docket.api.v1.Invoice as InvoiceMessage
 import dev.docket.api.v1.InvoiceLine as LineMessage
@@ -35,7 +36,7 @@ internal inline fun <T> fromRequest(read: () -> T): T = try {
 
 internal fun CreateDeclarationRequest.toCreation(): Creation {
     require(hasInvoice()) { missing("invoice") }
-    return Creation(RequestId(requestId), invoice.toInvoice(), Actor(createdBy))
+    return Creation(RequestId(requestId), invoice.toInvoice(), Person(createdBy))
 }
 
 internal fun ApproveLineRequest.toWish(): ApprovalWish {
@@ -51,7 +52,7 @@ internal fun FileDeclarationRequest.toWish(): FilingWish {
     require(hasDeclarationId()) { missing("declaration_id") }
     require(hasConfirmedTotalPence()) { missing("confirmed_total_pence") }
     val total = named("confirmed_total_pence") { Pence(confirmedTotalPence) }
-    return FilingWish(DeclarationId(declarationId), total, Actor(filedBy))
+    return FilingWish(DeclarationId(declarationId), total, Person(filedBy))
 }
 
 internal fun GetDeclarationRequest.toId(): DeclarationId {

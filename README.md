@@ -2,7 +2,7 @@
 
 Docket is going to be a small customs filing service in Kotlin and Spring Boot. The plan: it takes an invoice, works out UK import duty and VAT, files a declaration with a fake customs office, and follows it until the goods are released.
 
-**This is in progress.** The part that works out duty and VAT is done, and you can try it on the command line. There is also a gRPC service that stores declarations, works out the amounts and files them with a fake customs office. It does not read the notices of the office yet, so a filed declaration stays `filing`.
+**This is in progress.** The part that works out duty and VAT is done, and you can try it on the command line. There is also a gRPC service that stores declarations, works out the amounts, files them with a fake customs office and follows them until the goods are released. The proof that this holds in long runs with many faults is still to come.
 
 **Docket will never file anything with a real authority.** The customs office is a fake one, made for this project. Invoices, companies and people are invented.
 
@@ -15,10 +15,12 @@ Docket is going to be a small customs filing service in Kotlin and Spring Boot. 
 - **Storing a declaration in PostgreSQL.** The same request twice gives one declaration. When two people change the same declaration, one of them gets nothing stored. Filing writes the new state, the order to send it and the history in one transaction, or nothing at all. The tables refuse a row that does not fit its state, whoever writes it.
 - **A fake customs office that goes wrong.** `make office` starts it. It loses requests and answers, stores a declaration although it said 500, and sends notices twice, late or in the wrong order. The faults come from a seed, so the same declarations meet the same faults again.
 - **Filing once.** The service brings each filed declaration to the office, through all of these faults and through a crash at any point. After an unclear answer it asks the office before it sends again. When a day has passed and the office has never heard of a declaration, a person must decide.
+- **Following the office.** The service reads the notices of the office, stores them first and applies them later, so a crash loses none. Notices that come twice, late or in the wrong order lead to the same end. One that does not fit changes nothing and goes to a person.
+- **One list for a person.** `ListForPerson` has what the service cannot settle alone: declarations that need a broker, filed ones that it does not send again, and notices that do not fit. When the office is away or sends something that is no list of notices, only the log says so. A release waits for its acceptance, and nothing shows when that never comes.
 
 ## Still to come
 
-- reading the notices of the fake customs office
+- a proof with many declarations and all faults at once
 - a demo that runs from the invoice to the release of the goods
 
 [PROGRESS.md](PROGRESS.md) says where the work stands, and has the decisions behind it.
@@ -83,9 +85,9 @@ grpcurl -plaintext -d '{ "declaration_id": 1, "confirmed_total_pence": 217600, "
   127.0.0.1:9090 docket.v1.DeclarationService/FileDeclaration
 ```
 
-About a second later the log of the service says `send order DK000000000001 is now RECEIVED`. When the office loses something, it says what went wrong and when it tries again. The books of the office are at <http://127.0.0.1:9191/books>.
+About a second later the log of the service says `send order DK000000000001 is now RECEIVED`. When the office loses something, it says what went wrong and when it tries again. The office accepts the declaration after ten seconds and releases the goods after a minute, and the log names both. Then `GetDeclaration` shows it as `released`, with the MRN that the office gave it. The books of the office are at <http://127.0.0.1:9191/books>.
 
-`GetDeclaration` and `ExplainDeclaration` take `{ "declaration_id": 1 }`. The service has no sign-in and listens on this computer only. `docker stop docket-db` removes the database with everything in it. Then stop the office too: a new database starts at number 1 again, and an office that still has these numbers would take a new declaration for a copy.
+`GetDeclaration` and `ExplainDeclaration` take `{ "declaration_id": 1 }`, and `ListForPerson` takes `{}`. The service has no sign-in and listens on this computer only. `docker stop docket-db` removes the database with everything in it. Then stop the office too, and always start both empty. A new database starts at number 1 again, and an office that still has these numbers would take a new declaration for a copy. A new office starts its notices at number 1 again, and a database that has read further would miss them.
 
 ### The checks
 
