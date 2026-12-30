@@ -10,6 +10,7 @@ import java.time.Clock
 
 private const val THIS_COMPUTER = "127.0.0.1"
 private const val ONE_DECLARATION = "/declarations/"
+private const val AFTER = "after="
 private const val NO_BODY = -1L
 
 /** The fake customs office. It listens on this computer only. With [port] 0 it takes any free one. */
@@ -88,8 +89,8 @@ class OfficeServer(port: Int, clock: Clock, faults: Faults) : AutoCloseable {
     }
 
     private fun sendNotices(exchange: HttpExchange) {
-        val after = exchange.requestURI.query.orEmpty().substringAfter("after=", missingDelimiterValue = "")
-        val seq = after.toLongOrNull() ?: return exchange.answer(400)
+        val after = exchange.requestURI.query?.takeIf { it.startsWith(AFTER) }?.removePrefix(AFTER)
+        val seq = after?.toLongOrNull() ?: return exchange.answer(400)
         exchange.answer(200, Json.encodeToString(office.notices(seq)))
     }
 
