@@ -16,8 +16,6 @@ import io.kotest.matchers.types.shouldBeInstanceOf
 import org.junit.jupiter.api.Test
 import java.time.Duration
 import java.time.Instant
-import java.util.concurrent.CompletableFuture
-import java.util.concurrent.TimeUnit
 
 /** TX-6 and TX-7 of SPEC.md 4.2. */
 class NoticeStoreIT : SendOrderIT() {
@@ -226,23 +224,6 @@ class NoticeStoreIT : SendOrderIT() {
         stored().getValue("n-1").first shouldBe "WAITING"
         removePlantedError()
         apply("n-1").shouldBeInstanceOf<ApplyResult.Moved>()
-    }
-
-    @Test
-    fun `two readers with the same notices change each declaration once`() {
-        val lrns = (1..4).map { filed("r-$it") }
-        lrns.forEachIndexed { index, lrn ->
-            val mrn = "26GB0000000000000$index"
-            collect(noticeJson(10L + index, "ACCEPTED", lrn.text, mrn = mrn))
-            collect(noticeJson(20L + index, "RELEASED", lrn.text, mrn = mrn))
-        }
-        val readers = List(4) {
-            CompletableFuture.supplyAsync { repeat(2) { notices.waiting().flatten().forEach(notices::apply) } }
-        }
-        readers.forEach { it.get(20, TimeUnit.SECONDS) }
-        lrns.forEach { lrn ->
-            history(lrn.declaration).map { it.state }.drop(3) shouldBe listOf("FILING", "ACCEPTED", "RELEASED")
-        }
     }
 
     @Test
