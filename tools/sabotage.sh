@@ -31,8 +31,10 @@ echo "without a patch: green"
 # check <patch> <run> <folder with its results> <expected sign>
 check() {
     patch --quiet -p1 <"$patches/$1.patch" >"$copy/run.log" || stop "$1 does not fit the code any more."
+    # Without the results of the run before. They would stand in for a run that ends before its first test.
+    rm -rf -- "${copy:?}/$results"
     if "$2"; then stop "$1: still green, so nothing notices it."; fi
-    grep -qE "$4" "$results/$3"/*.xml || stop "$1: red, but without the sign $4."
+    grep -qsE "$4" "$results/$3"/*.xml || stop "$1: red, but without the sign $4."
     echo "$1: red, $(grep -ohE "$4" "$results/$3"/*.xml | sort -u | sed -n 1p)"
     patch --quiet -R -p1 <"$patches/$1.patch"
 }

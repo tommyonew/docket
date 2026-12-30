@@ -1,4 +1,4 @@
-X1: each try gets a new LRN, so the office cannot see that it is the same declaration.
+X1: each try after the first one gets a new LRN, so the office cannot see that it is the same declaration.
 
 diff --git a/docket-service/src/main/kotlin/dev/docket/service/work/FilingWorker.kt b/docket-service/src/main/kotlin/dev/docket/service/work/FilingWorker.kt
 index c01afba..42361e8 100644
@@ -12,7 +12,7 @@ index c01afba..42361e8 100644
  import dev.docket.service.store.ClaimedOrder
  import dev.docket.service.store.SendOrderStore
  import dev.docket.service.store.TryResult
-@@ -68,13 +69,18 @@ class FilingWorker(
+@@ -68,13 +69,19 @@ class FilingWorker(
              follow(nextStep(claimed.order, OfficeSays.NEVER_HEARD_OF_IT, clock.instant()), claimed)
      }
  
@@ -25,6 +25,7 @@ index c01afba..42361e8 100644
  }
  
 +private fun ClaimedOrder.bodyWithNewLrn(): StoredMessage {
++    if (order.attempts == 0) return body
 +    val lrn = order.lrn.text
 +    return StoredMessage(body.json.replace(lrn, "DK9" + lrn.drop(3).dropLast(1) + order.attempts % 10))
 +}

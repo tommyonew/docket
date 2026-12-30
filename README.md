@@ -43,7 +43,7 @@ The demo files one declaration. An invoice with two lines comes in, one of them 
 | Every amount can be explained. | The duty rules return their steps, not only a number. | `make proof` works every amount out again |
 | The program does not guess. | A tariff measure without a rule always leads to a person. | Tests with real tariff files |
 
-`make proof` files 200 invented declarations a round, through lost requests, lost answers, wrong error codes, slow requests, and notices that come twice, late or in the wrong order. In every third round the service stands still for three days. Then an audit compares the tables with the books of the office. [The saved run](docs/results/proof.md) has the numbers.
+`make proof` files 200 invented declarations a round, through lost requests, lost answers, wrong error codes, slow requests, and notices that come twice, late or in the wrong order. In every third round the service stands still for three days. Then an audit compares three things: what the caller heard, the tables, and the books of the office. [The saved run](docs/results/proof.md) has the numbers.
 
 `make sabotage` checks the proof itself. It takes away one protection after the other in a copy, and each time a check must turn red.
 
@@ -66,7 +66,7 @@ There is one gap that no client can close: when the computer sleeps for days at 
 - No sign-in. The service listens on this computer only.
 - No duty by weight, no lower rates for goods with a proof of origin, and no other currency than pounds.
 - No correction and no cancelling of a declaration that was filed.
-- Six commodity codes, and only for goods whose tariff file is saved here.
+- No goods outside the six commodity codes whose tariff files are saved here.
 
 [PROGRESS.md](PROGRESS.md) says where the work stands, and has the decisions behind it.
 

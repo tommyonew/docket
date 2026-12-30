@@ -15,6 +15,7 @@ import dev.docket.domain.duty.LineAssessment
 import dev.docket.domain.duty.assess
 import dev.docket.domain.tariff.Tariff
 import dev.docket.office.FilingLine
+import dev.docket.office.Incident
 import dev.docket.office.Filing as Booked
 
 private val OPEN_STATES = setOf("DRAFT", "NEEDS_BROKER", "READY")
@@ -33,7 +34,8 @@ internal class Audit(private val evidence: Evidence, private val tariff: Tariff)
     private val filed: Map<String, Sent> =
         evidence.declarations.map { it.declaration }.filterIsInstance<Sent>().associateBy { lrnOf(it.id) }
 
-    fun findings(): List<Finding> = orders() + books() + ends() + assessments() + histories() + notices()
+    fun findings(): List<Finding> =
+        orders() + books() + ends() + assessments() + histories() + notices() + heard() + copies()
 
     private fun orders(): List<Finding> {
         val orders = evidence.orders.groupBy { it.lrn }
@@ -63,7 +65,7 @@ internal class Audit(private val evidence: Evidence, private val tariff: Tariff)
         val withPerson = evidence.orders.filter { it.status == "WITH_PERSON" }.map { it.lrn }.toSet()
         val inBooks = evidence.books.map { it.lrn }.toSet()
         return filed.filterNot { (lrn, sent) ->
-            sent is Released || sent is Refused || (lrn in withPerson && lrn !in inBooks)
+            if (lrn in inBooks) sent is Released || sent is Refused else lrn in withPerson
         }.map { (lrn, sent) ->
             val places = "in the books: ${lrn in inBooks}, with a person: ${lrn in withPerson}"
             Finding(Check.A3, "$lrn ended as ${sent.state()}, $places")
@@ -91,6 +93,36 @@ internal class Audit(private val evidence: Evidence, private val tariff: Tariff)
     private fun notices(): List<Finding> = evidence.notices
         .filter { it.status == "WAITING" || it.status == "CONFLICT" }
         .map { Finding(Check.A6, "notice ${it.id} is ${it.status}") }
+
+    private fun heard(): List<Finding> {
+        val stored = evidence.declarations.map { it.declaration }.associateBy { it.id }
+        val told = evidence.told.associateBy { it.id }
+        return (stored.keys + told.keys).mapNotNull { id ->
+            difference(told[id], stored[id])?.let { Finding(Check.A7, "declaration ${id.value} $it") }
+        }
+    }
+
+    /** The service itself cannot say what it has forgotten, so this begins with what the caller knows. */
+    private fun difference(told: Told?, stored: Declaration?): String? {
+        val sent = stored as? Sent
+        return when {
+            told == null -> "was made by nobody"
+            stored == null -> "is not stored, and its caller has its id"
+            stored.invoice != told.invoice -> "has another invoice than its caller sent"
+            stored.approvals != told.approvals -> "has other approvals than its caller sent"
+            told.filedTotal != null && sent == null -> "is ${stored.state()}, and its caller heard that it is filed"
+            told.filedTotal == null && sent != null -> "is ${stored.state()}, and nobody filed it"
+            sent?.assessment?.total != told.filedTotal -> "was filed with another total than the confirmed one"
+            else -> null
+        }
+    }
+
+    /** A copy after any other fault means that the service did not ask before it sent again. */
+    private fun copies(): List<Finding> {
+        val slow = evidence.seen.filter { it.incident == Incident.SLOW }.map { it.lrn }.toSet()
+        return evidence.seen.filter { it.incident == Incident.COPY_REFUSED && it.lrn !in slow }
+            .map { Finding(Check.A8, "${it.lrn} was sent again although its first request was not slow") }
+    }
 }
 
 /** Typed once more, like the moves. */

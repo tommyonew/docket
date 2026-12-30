@@ -10,7 +10,6 @@ import dev.docket.service.office.InventedOffice
 import dev.docket.service.store.Database
 import dev.docket.service.store.TestClock
 import io.grpc.ManagedChannelBuilder
-import kotlinx.coroutines.runBlocking
 import org.slf4j.LoggerFactory
 import org.springframework.beans.factory.getBean
 import org.springframework.boot.runApplication
@@ -20,10 +19,10 @@ import org.springframework.jdbc.core.simple.JdbcClient
 import java.time.Instant
 
 /** `make demo` */
-fun main() {
+suspend fun main() {
     (LoggerFactory.getLogger(Logger.ROOT_LOGGER_NAME) as Logger).level = Level.ERROR
     println("PostgreSQL, the fake customs office and the service are starting. Everything in this story is invented.")
-    runBlocking { playDemo("demo", LOG_IN_THE_STORY, ::println) }
+    playDemo("demo", LOG_IN_THE_STORY, ::println)
 }
 
 /** The log goes between the lines of the story, so that everybody sees what the service does by itself. */

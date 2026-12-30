@@ -21,10 +21,13 @@ verify: no-other-test-run
 	$(WITH_DOCKER) ./gradlew ktlintCheck test integrationTest koverVerify
 
 # Many declarations through all faults of the office, and an audit after each round. About 15 seconds for each seed.
+# A red run shows its report too, because the findings are in it.
 SEEDS = 20
 proof: no-other-test-run
-	@$(WITH_DOCKER) ./gradlew :docket-service:proof -Pproof.seeds='$(SEEDS)' -Pproof.commit="$$(git describe --always --dirty)"
-	@cat build/proof.md
+	@[ '$(SEEDS)' -ge 3 ] || { echo "SEEDS must be 3 or more. Only every third round stops the service." >&2; exit 1; }
+	@rm -f build/proof.md
+	@$(WITH_DOCKER) ./gradlew :docket-service:proof -Pproof.seeds='$(SEEDS)' \
+		-Pproof.commit="$$(git describe --always --dirty)"; code=$$?; cat build/proof.md; exit $$code
 
 # Takes away one protection after the other, in a copy of the last commit. Each time the proof must turn red.
 sabotage: no-other-test-run
