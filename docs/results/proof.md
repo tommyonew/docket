@@ -2,17 +2,17 @@
 
 Made with `make proof SEEDS=20` on a Mac mini (Apple M1, 8 GB). It took five minutes. The tables are as the run wrote them.
 
-20 rounds, 4000 declarations, commit 03ce7c5<br>
+20 rounds, 4000 declarations, commit e299014<br>
 2026-12-30, Mac OS X aarch64, Java 17.0.21.1, PostgreSQL 16.16 in a container
 
 | Seed | Three days stopped | Declarations | In the books | With a person | Findings | Seconds |
 | --- | --- | --- | --- | --- | --- | --- |
 | 1 | no | 200 | 182 | 0 | 0 | 13 |
 | 2 | no | 200 | 184 | 0 | 0 | 15 |
-| 3 | yes | 200 | 155 | 18 | 0 | 11 |
+| 3 | yes | 200 | 155 | 18 | 0 | 10 |
 | 4 | no | 200 | 181 | 0 | 0 | 13 |
-| 5 | no | 200 | 180 | 0 | 0 | 16 |
-| 6 | yes | 200 | 166 | 17 | 0 | 13 |
+| 5 | no | 200 | 180 | 0 | 0 | 17 |
+| 6 | yes | 200 | 166 | 17 | 0 | 14 |
 | 7 | no | 200 | 176 | 0 | 0 | 16 |
 | 8 | no | 200 | 179 | 0 | 0 | 13 |
 | 9 | yes | 200 | 143 | 21 | 0 | 10 |
@@ -22,10 +22,10 @@ Made with `make proof SEEDS=20` on a Mac mini (Apple M1, 8 GB). It took five min
 | 13 | no | 200 | 170 | 0 | 0 | 14 |
 | 14 | no | 200 | 172 | 0 | 0 | 18 |
 | 15 | yes | 200 | 164 | 18 | 0 | 14 |
-| 16 | no | 200 | 180 | 0 | 0 | 17 |
+| 16 | no | 200 | 180 | 0 | 0 | 18 |
 | 17 | no | 200 | 183 | 0 | 0 | 16 |
 | 18 | yes | 200 | 161 | 22 | 0 | 10 |
-| 19 | no | 200 | 180 | 0 | 0 | 10 |
+| 19 | no | 200 | 180 | 0 | 0 | 9 |
 | 20 | no | 200 | 186 | 0 | 0 | 19 |
 
 | What happened | How often |

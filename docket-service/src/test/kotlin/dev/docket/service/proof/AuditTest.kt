@@ -261,7 +261,7 @@ class AuditTest {
     @Test
     fun `A7 - one declaration for two callers`() {
         val other = sound.told.first().copy(invoice = INVOICE.copy(reference = "INV-8"))
-        isFound(Check.A7, "declaration 1", sound.copy(told = listOf(other) + sound.told))
+        isFound(Check.A7, "declaration 1", sound.copy(told = sound.told + other))
     }
 
     @Test
