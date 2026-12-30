@@ -1,5 +1,8 @@
 package dev.docket.service
 
+import ch.qos.logback.classic.Logger
+import ch.qos.logback.classic.spi.ILoggingEvent
+import ch.qos.logback.core.AppenderBase
 import dev.docket.api.v1.DeclarationReply.StateCase
 import dev.docket.api.v1.DeclarationServiceGrpcKt.DeclarationServiceCoroutineStub
 import dev.docket.api.v1.Reason.Kind
@@ -21,9 +24,11 @@ import dev.docket.service.store.DeclarationStore
 import dev.docket.service.store.EachState
 import dev.docket.service.store.INVOICE
 import dev.docket.service.store.NOW
+import dev.docket.service.store.NoticeStore
 import dev.docket.service.store.RequestId
 import dev.docket.service.store.SendOrderRows
 import dev.docket.service.store.Stored
+import dev.docket.service.store.TestClock
 import dev.docket.service.store.text
 import dev.docket.service.store.timeOrNull
 import io.grpc.ManagedChannel
@@ -47,6 +52,7 @@ import org.junit.jupiter.api.AfterAll
 import org.junit.jupiter.api.BeforeAll
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestInstance
+import org.slf4j.LoggerFactory
 import org.springframework.beans.BeansException
 import org.springframework.beans.factory.getBean
 import org.springframework.boot.runApplication
@@ -59,7 +65,6 @@ import org.springframework.transaction.support.TransactionOperations
 import java.lang.reflect.Modifier
 import java.net.InetSocketAddress
 import java.net.SocketAddress
-import java.time.Clock
 import java.time.Duration
 import java.time.Instant
 import java.util.concurrent.ArrayBlockingQueue
@@ -72,7 +77,8 @@ class DocketApplicationIT : DatabaseIT() {
     private lateinit var context: ConfigurableApplicationContext
     private lateinit var channel: ManagedChannel
     private val listening = mutableListOf<SocketAddress>()
-    private val office = InventedOffice(Clock.systemUTC())
+    private val officeClock = TestClock(NOW)
+    private val office = InventedOffice(officeClock)
 
     @BeforeAll
     fun start() {
@@ -178,6 +184,31 @@ class DocketApplicationIT : DatabaseIT() {
     }
 
     @Test
+    fun `the notices of the office move a filed declaration by themselves`() {
+        val lines = LinkedBlockingQueue<String>()
+        val logger = LoggerFactory.getLogger(NoticeStore::class.java) as Logger
+        val appender = object : AppenderBase<ILoggingEvent>() {
+            override fun append(event: ILoggingEvent) {
+                lines += event.formattedMessage
+            }
+        }
+        appender.start()
+        logger.addAppender(appender)
+        try {
+            val filing = file("r-noticed")
+            nextArrival().lrn shouldBe filing.lrn.text
+            // The office answers one request after the other, so it has stored the declaration when this one is answered.
+            office.books()
+            officeClock.time += Duration.ofMinutes(2)
+            val about = "declaration ${filing.id.value} is now "
+            val states = generateSequence { lines.poll(10, TimeUnit.SECONDS) }.filter { it.startsWith(about) }.take(2)
+            states.map { it.removePrefix(about).substringBefore(" ") }.toList() shouldBe listOf("ACCEPTED", "RELEASED")
+        } finally {
+            logger.detachAppender(appender)
+        }
+    }
+
+    @Test
     fun `the running service works with the settings for the lease, the orders at once and the pause`() {
         context.getBean<TransactionOperations>().executeWithoutResult { (1..5).forEach { file("r-many-$it") } }
         val five = List(5) { nextArrival() }
@@ -193,8 +224,8 @@ class DocketApplicationIT : DatabaseIT() {
 
     @Test
     fun `the settings for filing are those of the spec`() {
-        val names = listOf("office.timeout", "filing.tick", "filing.at-once", "filing.lease")
-        names.map { context.environment.getProperty("docket.$it") } shouldBe listOf("5s", "1s", "4", "30s")
+        val names = listOf("office.timeout", "filing.tick", "filing.at-once", "filing.lease", "notices.tick")
+        names.map { context.environment.getProperty("docket.$it") } shouldBe listOf("5s", "1s", "4", "30s", "1s")
     }
 
     @Test

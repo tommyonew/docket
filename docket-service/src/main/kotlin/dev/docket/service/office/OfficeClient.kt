@@ -34,6 +34,13 @@ sealed interface SendResult {
     data class Unclear(val problem: String) : SendResult
 }
 
+sealed interface NoticesResult {
+    /** At most 100, in the order in which the office sent them. */
+    data class Page(val notices: List<NewNotice>) : NoticesResult
+
+    data class Unclear(val problem: String) : NoticesResult
+}
+
 /** Talks to the customs office. It gives up after [timeout], and a request that is cancelled ends at once. */
 class OfficeClient(private val address: OfficeAddress, private val timeout: Duration) {
     init {
@@ -65,6 +72,9 @@ class OfficeClient(private val address: OfficeAddress, private val timeout: Dura
             else -> SendResult.Unclear(answer.text)
         }
     }
+
+    /** The notices with a higher number than [seq]. */
+    suspend fun noticesAfter(seq: Long): NoticesResult = TODO("$seq")
 
     private fun request(path: String) = HttpRequest.newBuilder(address.uri.resolve(path))
 

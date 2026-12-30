@@ -40,6 +40,7 @@ abstract class DatabaseIT {
     fun emptyTables() {
         jdbc.sql("TRUNCATE declaration, history, send_order, notice").update()
         jdbc.sql("ALTER SEQUENCE declaration_id_seq RESTART").update()
+        jdbc.sql("UPDATE notice_cursor SET last_seq = 0").update()
     }
 
     protected fun count(table: String): Int = jdbc.sql("SELECT count(*) FROM $table").query(Int::class.java).single()
