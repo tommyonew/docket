@@ -2,10 +2,14 @@ package dev.docket.office
 
 import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.matchers.shouldBe
+import io.kotest.matchers.types.shouldBeInstanceOf
+import io.kotest.matchers.types.shouldNotBeInstanceOf
 import org.junit.jupiter.api.Test
 import java.io.IOException
 import java.net.http.HttpTimeoutException
 import java.time.Duration
+import java.util.concurrent.CompletableFuture
+import java.util.concurrent.ExecutionException
 
 private const val KNOWN = "/declarations/DK000000000123"
 
@@ -42,6 +46,22 @@ class FaultsTest : OfficeTest() {
         client.books().single().receivedAt shouldBe "2026-12-28T03:00:40Z"
         clock.time = START + Duration.ofSeconds(50)
         client.notices().single().at shouldBe "2026-12-28T03:00:50Z"
+    }
+
+    @Test
+    fun `B3 - a client that still waits then sees a broken connection and no answer`() {
+        faults.sending[1] = SendFault.Slow(Duration.ofSeconds(40))
+        val waiting = CompletableFuture.supplyAsync { client.send() }
+        faults.asked.await()
+        clock.time = START + Duration.ofSeconds(39)
+        client.get(KNOWN).status shouldBe 404
+        waiting.isDone shouldBe false
+        clock.time = START + Duration.ofSeconds(40)
+        client.get(KNOWN).status shouldBe 200
+        val seen = shouldThrow<ExecutionException> { waiting.get() }.cause
+        seen.shouldBeInstanceOf<IOException>()
+        // The client would also stop after 5 seconds by itself.
+        seen.shouldNotBeInstanceOf<HttpTimeoutException>()
     }
 
     @Test
@@ -105,6 +125,17 @@ class FaultsTest : OfficeTest() {
     }
 
     @Test
+    fun `B7 - a refused declaration has only one notice, so nothing changes`() {
+        faults.course = Course(isRefused = true, fault = NoticeFault.RELEASED_FIRST)
+        client.send()
+        clock.time = START + Duration.ofSeconds(10)
+        val refused = client.notices().single()
+        "${refused.kind} ${refused.at}" shouldBe "REFUSED 2026-12-28T03:00:10Z"
+        clock.time = START + Duration.ofDays(3)
+        client.notices() shouldBe listOf(refused)
+    }
+
+    @Test
     fun `B8 - a notice comes hours later, after newer ones and with the time when it happened`() {
         faults.course = Course(isRefused = false, fault = NoticeFault.LATE)
         client.send()
@@ -117,5 +148,15 @@ class FaultsTest : OfficeTest() {
         clock.time = START + Duration.ofHours(6).plusSeconds(60)
         val late = client.notices(after = 3).single()
         "${late.lrn.takeLast(1)} ${late.kind} ${late.at}" shouldBe "3 RELEASED 2026-12-28T03:01:00Z"
+    }
+
+    @Test
+    fun `B8 - a refusal comes hours later too`() {
+        faults.course = Course(isRefused = true, fault = NoticeFault.LATE)
+        client.send()
+        clock.time = START + Duration.ofHours(6).plusSeconds(9)
+        client.notices() shouldBe emptyList()
+        clock.time = START + Duration.ofHours(6).plusSeconds(10)
+        client.notices().map { "${it.kind} ${it.at}" } shouldBe listOf("REFUSED 2026-12-28T03:00:10Z")
     }
 }

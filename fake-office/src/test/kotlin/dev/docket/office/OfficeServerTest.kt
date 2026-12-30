@@ -70,6 +70,15 @@ class OfficeServerTest : OfficeTest() {
     }
 
     @Test
+    fun `the office answers with the last entry when it has stored an LRN twice`() {
+        client.send()
+        clock.time = START + Duration.ofHours(49)
+        client.send(declaration().replace("INV-7", "INV-8"))
+        val last = Json.decodeFromString<Entry>(client.get("/declarations/DK000000000123").body)
+        "${last.receivedAt} ${last.declaration.reference}" shouldBe "2026-12-30T04:00:00Z INV-8"
+    }
+
+    @Test
     fun `another LRN is never refused`() {
         client.send(declaration("DK000000000001")) shouldBe 202
         client.send(declaration("DK000000000002")) shouldBe 202
@@ -89,6 +98,16 @@ class OfficeServerTest : OfficeTest() {
             Notice(1, "n-1", "DK000000000123", NoticeKind.ACCEPTED, mrn, "2026-12-28T03:00:10Z", emptyList()),
             Notice(2, "n-2", "DK000000000123", NoticeKind.RELEASED, mrn, "2026-12-28T03:01:00Z", emptyList()),
         )
+    }
+
+    @Test
+    fun `each declaration has an MRN of its own, with the year in which it was stored`() {
+        client.send(declaration("DK000000000001"))
+        clock.time = START + Duration.ofDays(4)
+        client.send(declaration("DK000000000002"))
+        clock.time = START + Duration.ofDays(5)
+        client.notices().map { "${it.lrn.takeLast(1)} ${it.mrn}" } shouldBe
+            listOf("1 26GB00000000000001", "1 26GB00000000000001", "2 27GB00000000000002", "2 27GB00000000000002")
     }
 
     @Test
@@ -135,6 +154,12 @@ class OfficeServerTest : OfficeTest() {
         unknown.map { client.get(it).status } shouldBe unknown.map { 404 }
         val withoutNumber = listOf("/notices", "/notices?after=", "/notices?after=x", "/notices?before=1")
         withoutNumber.map { client.get(it).status } shouldBe withoutNumber.map { 400 }
+    }
+
+    @Test
+    fun `a question for notices with anything but after is refused`() {
+        val others = listOf("hereafter=0", "limit=5&after=0", "after=0&limit=5", "0")
+        others.map { client.get("/notices?$it").status } shouldBe others.map { 400 }
     }
 
     @Test

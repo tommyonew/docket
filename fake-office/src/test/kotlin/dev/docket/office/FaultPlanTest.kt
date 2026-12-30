@@ -54,6 +54,14 @@ class FaultPlanTest {
     }
 
     @Test
+    fun `what goes wrong with sending says nothing about the course`() {
+        val plan = FaultPlan(7)
+        val lost = LRNS.filter { plan.ofSending(it, attempt = 1) == SendFault.LostRequest }
+        lost.map { plan.courseOf(it, copy = 1).isRefused }.toSet() shouldBe setOf(true, false)
+        lost.map { plan.courseOf(it, copy = 1).fault }.toSet().size shouldBe 4
+    }
+
+    @Test
     fun `about one declaration in twenty is refused, and each fault of a notice hits about one in ten`() {
         val courses = courses(7).values.map { it.first() }
         courses.count { it.isRefused } shouldBeInRange 60..140

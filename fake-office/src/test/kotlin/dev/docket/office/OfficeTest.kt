@@ -12,6 +12,7 @@ import java.time.Duration
 import java.time.Instant
 import java.time.ZoneId
 import java.time.ZoneOffset
+import java.util.concurrent.CountDownLatch
 
 internal val START: Instant = Instant.parse("2026-12-28T03:00:00Z")
 
@@ -26,7 +27,8 @@ internal fun declaration(lrn: String = "DK000000000123"): String =
           "customsValuePence": 210000, "dutyPence": 25200, "vatPence": 47520 } ] }
     """
 
-internal class MovedClock(var time: Instant) : Clock() {
+/** The test moves it, and the thread of the office reads it. */
+internal class MovedClock(@Volatile var time: Instant) : Clock() {
     override fun instant(): Instant = time
     override fun getZone(): ZoneId = ZoneOffset.UTC
     override fun withZone(zone: ZoneId): Clock = fixed(time, zone)
@@ -39,10 +41,15 @@ internal class NamedFaults : Faults {
     var isBroken = false
     val copies = mutableListOf<Int>()
 
+    /** Open as soon as the office has read a declaration. */
+    val asked = CountDownLatch(1)
+
     override fun ofSending(lrn: String, attempt: Int): SendFault? {
         check(!isBroken) { "a broken plan" }
+        asked.countDown()
         return sending[attempt]
     }
+
     override fun courseOf(lrn: String, copy: Int): Course = course.also { copies += copy }
 }
 
