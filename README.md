@@ -2,7 +2,7 @@
 
 Docket is going to be a small customs filing service in Kotlin and Spring Boot. The plan: it takes an invoice, works out UK import duty and VAT, files a declaration with a fake customs office, and follows it until the goods are released.
 
-**This is in progress.** The part that works out duty and VAT is done, and you can try it on the command line. There is also a gRPC service that stores declarations, works out the amounts and files them with a fake customs office. It does not read the answers of the office yet, so a filed declaration stays `filing`.
+**This is in progress.** The part that works out duty and VAT is done, and you can try it on the command line. There is also a gRPC service that stores declarations, works out the amounts and files them with a fake customs office. It does not read the notices of the office yet, so a filed declaration stays `filing`.
 
 **Docket will never file anything with a real authority.** The customs office is a fake one, made for this project. Invoices, companies and people are invented.
 

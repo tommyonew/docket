@@ -5,7 +5,6 @@ import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.supervisorScope
 import kotlinx.coroutines.time.delay
@@ -21,7 +20,7 @@ private val log = LoggerFactory.getLogger(WorkTimer::class.java)
  */
 class WorkTimer(private val name: String, private val tick: Duration, private val work: suspend () -> Unit) :
     SmartLifecycle {
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+    private val scope = CoroutineScope(Dispatchers.Default)
     private val logFailure = CoroutineExceptionHandler { _, error -> log.error("{} failed: {}", name, describe(error)) }
 
     /** Spring starts and stops from threads of its own. */

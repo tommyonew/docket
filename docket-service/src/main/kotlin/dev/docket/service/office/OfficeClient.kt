@@ -11,6 +11,8 @@ import java.net.http.HttpRequest.BodyPublishers
 import java.net.http.HttpResponse.BodyHandlers
 import java.time.Duration
 
+private val SHORTEST_TIMEOUT = Duration.ofSeconds(1)
+
 /** Does the office have this LRN? */
 sealed interface AskResult {
     data object Found : AskResult
@@ -34,6 +36,10 @@ sealed interface SendResult {
 
 /** Talks to the customs office. It gives up after [timeout], and a request that is cancelled ends at once. */
 class OfficeClient(private val address: OfficeAddress, private val timeout: Duration) {
+    init {
+        require(timeout >= SHORTEST_TIMEOUT) { "a client that gives up after $timeout would hardly get an answer" }
+    }
+
     private val http = HttpClient.newBuilder()
         .version(HttpClient.Version.HTTP_1_1)
         // The settings of the computer could name a proxy, and that would be another computer.
@@ -69,14 +75,24 @@ class OfficeClient(private val address: OfficeAddress, private val timeout: Dura
 
     private suspend fun answerTo(request: HttpRequest.Builder): Answer = try {
         // The timeout of the Java client ends with the headers, and this one also covers the rest of the answer.
-        val status = withTimeoutOrNull(timeout) {
-            http.sendAsync(request.build(), BodyHandlers.discarding()).await().statusCode()
+        when (val status = withTimeoutOrNull(timeout) { statusOf(request.build()) }) {
+            null -> noAnswer("no answer within ${timeout.toSeconds()} s")
+            else -> Answer(status, "the office answered $status")
         }
-        val late = "no answer within ${timeout.toSeconds()} s"
-        if (status == null) noAnswer(late) else Answer(status, "the office answered $status")
     } catch (_: ConnectException) {
         noAnswer("the office cannot be reached")
     } catch (_: IOException) {
         noAnswer("the connection broke before an answer came")
+    }
+
+    private suspend fun statusOf(request: HttpRequest): Int {
+        val answer = http.sendAsync(request, BodyHandlers.discarding())
+        return try {
+            // A cancelled await() ends its future with cancel(false), which leaves the connection open. Here that is
+            // only the second future, so the first one can still be cancelled in the way that closes the connection.
+            answer.thenApply { it.statusCode() }.await()
+        } finally {
+            answer.cancel(true)
+        }
     }
 }

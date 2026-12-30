@@ -68,11 +68,13 @@ class SendOrderRows(private val jdbc: JdbcClient) {
     /** [firstSentAt] counts only while no time is stored. */
     internal fun lease(lrn: Lrn, until: Instant, firstSentAt: Instant?) {
         checkTransaction()
-        jdbc.sql(LEASE)
+        val changed = jdbc.sql(LEASE)
             .param("lrn", lrn.text)
             .time("leasedUntil", until)
             .time("firstSentAt", firstSentAt)
             .update()
+        // Without a stored lease the order would be sent again and again.
+        check(changed == 1) { "send order ${lrn.text} is not there, so its declaration has another LRN" }
     }
 
     /** False when the order is done or somebody else has it now. Then nothing is stored. */
