@@ -1,8 +1,10 @@
 package dev.docket.office
 
+import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.matchers.ints.shouldBeGreaterThan
 import io.kotest.matchers.shouldBe
 import org.junit.jupiter.api.Test
+import java.net.BindException
 
 class OfficeConfigurationTest {
     @Test
@@ -12,12 +14,21 @@ class OfficeConfigurationTest {
         configuration?.port shouldBe 9191
     }
 
+    private fun start(vararg args: String) = checkNotNull(OfficeConfiguration.from(args.toList())).startOffice()
+
+    @Test
+    fun `the office that starts takes the port that was asked for`() {
+        start("1", "0").use { first ->
+            shouldThrow<BindException> { start("1", "${first.address.port}").close() }
+        }
+    }
+
     @Test
     fun `the office that starts has the faults of the seed`() {
         val failing = (1..200).map { "DK" + "$it".padStart(12, '0') }
             .filter { FaultPlan(7).ofSending(it, attempt = 1) == SendFault.Failure }
         failing.size shouldBeGreaterThan 3
-        checkNotNull(OfficeConfiguration.from(listOf("7", "0"))).startOffice().use { office ->
+        start("7", "0").use { office ->
             failing.map { Client(office).send(declaration(it)) } shouldBe failing.map { 500 }
         }
     }
