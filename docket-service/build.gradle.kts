@@ -46,6 +46,16 @@ tasks.register<JavaExec>("explain") {
     defaultCharacterEncoding = "UTF-8"
 }
 
+// One story from the invoice to the release. It is made of the parts of the tests: their database and their office.
+tasks.register<JavaExec>("demo") {
+    group = "application"
+    description = "Files one declaration, and the office loses its answer. Easier to call as make demo."
+    classpath = sourceSets.test.get().runtimeClasspath
+    mainClass = "dev.docket.service.demo.DemoKt"
+    systemProperty("docket.root", rootDir.path)
+    defaultCharacterEncoding = "UTF-8"
+}
+
 // The tests with a real PostgreSQL. They need Docker, so `make verify` runs them and `make test` does not.
 tasks.register<Test>("integrationTest") {
     group = "verification"

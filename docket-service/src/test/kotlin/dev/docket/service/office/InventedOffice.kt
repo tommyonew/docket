@@ -6,6 +6,7 @@ import dev.docket.office.Course
 import dev.docket.office.Faults
 import dev.docket.office.OfficeServer
 import dev.docket.office.SendFault
+import dev.docket.office.Watcher
 import dev.docket.service.store.EachState
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonElement
@@ -50,9 +51,9 @@ internal class NamedFaults : Faults {
 }
 
 /** The fake office of this repository, started on any free port. */
-internal class InventedOffice(clock: Clock) : AutoCloseable {
+internal class InventedOffice(clock: Clock, watcher: Watcher = Watcher { _, _ -> }) : AutoCloseable {
     val faults = NamedFaults()
-    private val server = OfficeServer(port = 0, clock, faults)
+    private val server = OfficeServer(port = 0, clock, faults, watcher)
     val url = "http://127.0.0.1:${server.address.port}"
 
     /** The declarations in the books, in the order of storing. The office does what is due before it answers. */
