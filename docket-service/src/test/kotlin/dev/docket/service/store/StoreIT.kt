@@ -59,7 +59,7 @@ abstract class StoreIT : DatabaseIT() {
         store.create(RequestId(request), INVOICE, ALEX).shouldBeInstanceOf<CreateResult.Created>().draft.id
 
     /** In version 3, after two approvals. */
-    protected fun ready(): DeclarationId = created().also { id ->
+    protected fun ready(request: String = "r-1"): DeclarationId = created(request).also { id ->
         approve(id, 1, APPROVE_TUBES)
         approve(id, 2, APPROVE_GARMENTS)
     }
