@@ -10,9 +10,11 @@ import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Test
 import java.net.InetAddress
 import java.net.InetSocketAddress
+import java.net.ProxySelector
 import java.net.ServerSocket
 import java.net.URI
 import java.time.Duration
+import java.util.concurrent.CopyOnWriteArrayList
 import kotlin.concurrent.thread
 
 private val THIS_COMPUTER: InetAddress = InetAddress.getByName("127.0.0.1")
@@ -20,6 +22,9 @@ private val THIS_COMPUTER: InetAddress = InetAddress.getByName("127.0.0.1")
 /** The client against the fake office over the network, and against servers that answer what a test wants. */
 class OfficeClientTest {
     private val office = InventedOffice(TestClock(NOW))
+
+    /** What came to a server that is not the fake office. */
+    private val bodies = CopyOnWriteArrayList<String>()
 
     @AfterEach
     fun stop() = office.close()
@@ -55,6 +60,25 @@ class OfficeClientTest {
     }
 
     @Test
+    fun `the body goes out as it is, letter by letter`() {
+        val body = "{ \"b\": 1,  \"a\":\t\"é\" }"
+        answering(202) { runBlocking { it.send(body) } }
+        bodies.first() shouldBe body
+    }
+
+    @Test
+    fun `a proxy in the settings of the computer gets nothing`() {
+        val before = ProxySelector.getDefault()
+        val free = ServerSocket(0, 1, THIS_COMPUTER).use { it.localPort }
+        ProxySelector.setDefault(ProxySelector.of(InetSocketAddress(THIS_COMPUTER, free)))
+        try {
+            send() shouldBe SendResult.Received
+        } finally {
+            ProxySelector.setDefault(before)
+        }
+    }
+
+    @Test
     fun `a broken connection is unclear, whether the office has stored it or not`() {
         val broken = SendResult.Unclear("the connection broke before an answer came")
         send(SendFault.LostRequest) shouldBe broken
@@ -73,9 +97,8 @@ class OfficeClientTest {
     @Test
     fun `an answer that starts and never ends is unclear too`() {
         ServerSocket(0, 1, THIS_COMPUTER).use { server ->
-            thread(isDaemon = true) {
-                server.accept().getOutputStream().write("HTTP/1.1 202 Accepted\r\nContent-Length: 9\r\n\r\n".toByteArray())
-            }
+            val start = "HTTP/1.1 202 Accepted\r\nContent-Length: 9\r\n\r\n"
+            thread(isDaemon = true) { server.accept().getOutputStream().write(start.toByteArray()) }
             val hanging = client("http://127.0.0.1:${server.localPort}", Duration.ofSeconds(1))
             runBlocking { hanging.send(body(123)) } shouldBe SendResult.Unclear("no answer within 1 s")
         }
@@ -108,7 +131,7 @@ class OfficeClientTest {
         val server = HttpServer.create(InetSocketAddress(THIS_COMPUTER, 0), 0)
         server.createContext("/") { exchange ->
             exchange.use {
-                it.requestBody.readBytes()
+                bodies += it.requestBody.readBytes().decodeToString()
                 it.responseHeaders.add("Location", "/")
                 it.sendResponseHeaders(status, -1)
             }

@@ -1,6 +1,14 @@
 package dev.docket.service.office
 
 import dev.docket.domain.declaration.Lrn
+import kotlinx.coroutines.future.await
+import kotlinx.coroutines.time.withTimeoutOrNull
+import java.io.IOException
+import java.net.ConnectException
+import java.net.http.HttpClient
+import java.net.http.HttpRequest
+import java.net.http.HttpRequest.BodyPublishers
+import java.net.http.HttpResponse.BodyHandlers
 import java.time.Duration
 
 /** Does the office have this LRN? */
@@ -24,9 +32,51 @@ sealed interface SendResult {
     data class Unclear(val problem: String) : SendResult
 }
 
-/** Talks to the customs office. */
+/** Talks to the customs office. It gives up after [timeout], and a request that is cancelled ends at once. */
 class OfficeClient(private val address: OfficeAddress, private val timeout: Duration) {
-    suspend fun ask(lrn: Lrn): AskResult = TODO("$address $timeout $lrn")
+    private val http = HttpClient.newBuilder()
+        .version(HttpClient.Version.HTTP_1_1)
+        // The settings of the computer could name a proxy, and that would be another computer.
+        .proxy(HttpClient.Builder.NO_PROXY)
+        .build()
 
-    suspend fun send(body: String): SendResult = TODO(body)
+    suspend fun ask(lrn: Lrn): AskResult {
+        val answer = answerTo(request("/declarations/${lrn.text}").GET())
+        return when (answer.status) {
+            200 -> AskResult.Found
+            404 -> AskResult.NeverHeardOfIt
+            else -> AskResult.Unclear(answer.text)
+        }
+    }
+
+    /** [body] goes out as it is. After a 409 the office has this LRN already, and an LRN has only one declaration. */
+    suspend fun send(body: String): SendResult {
+        val request = request("/declarations").header("Content-Type", "application/json")
+        val answer = answerTo(request.POST(BodyPublishers.ofString(body)))
+        return when (answer.status) {
+            202, 409 -> SendResult.Received
+            400 -> SendResult.NotReadable
+            else -> SendResult.Unclear(answer.text)
+        }
+    }
+
+    private fun request(path: String) = HttpRequest.newBuilder(address.uri.resolve(path))
+
+    /** Without a [status] there was no answer. */
+    private class Answer(val status: Int?, val text: String)
+
+    private fun noAnswer(why: String) = Answer(status = null, why)
+
+    private suspend fun answerTo(request: HttpRequest.Builder): Answer = try {
+        // The timeout of the Java client ends with the headers, and this one also covers the rest of the answer.
+        val status = withTimeoutOrNull(timeout) {
+            http.sendAsync(request.build(), BodyHandlers.discarding()).await().statusCode()
+        }
+        val late = "no answer within ${timeout.toSeconds()} s"
+        if (status == null) noAnswer(late) else Answer(status, "the office answered $status")
+    } catch (_: ConnectException) {
+        noAnswer("the office cannot be reached")
+    } catch (_: IOException) {
+        noAnswer("the connection broke before an answer came")
+    }
 }
