@@ -31,10 +31,10 @@ internal class InventedCases(private val random: Random) {
     fun next(number: Int): Case {
         val goods = List(random.nextInt(1, 4)) { CLEAR.random(random) }.toMutableList()
         if (random.nextInt(10) == 0) goods[random.nextInt(goods.size)] = UNCLEAR.random(random)
-        val lines = goods.mapIndexed { index, it ->
-            InvoiceLine(index + 1, it.name.lowercase(), Pence(random.nextLong(100, 1_000_000)), Origin("US"))
+        val lines = goods.mapIndexed { index, item ->
+            InvoiceLine(index + 1, item.name.lowercase(), Pence(random.nextLong(100, 1_000_000)), Origin("US"))
         }
-        val approvals = goods.mapIndexed { index, it -> index + 1 to approval(it, it.documents.toList()) }
+        val approvals = goods.mapIndexed { index, item -> index + 1 to approval(item, item.documents.toList()) }
         // Sometimes the documents are named only with the second try.
         val firstTry = goods.indexOf(Goods.TUBES).takeIf { it >= 0 && random.nextInt(4) == 0 }
             ?.let { listOf(it + 1 to approval(Goods.TUBES, emptyList())) }.orEmpty()

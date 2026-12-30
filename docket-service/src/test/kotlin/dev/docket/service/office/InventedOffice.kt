@@ -54,12 +54,13 @@ internal class NamedFaults : Faults {
 internal class InventedOffice(clock: Clock, watcher: Watcher = Watcher { _, _ -> }) : AutoCloseable {
     val faults = NamedFaults()
     private val server = OfficeServer(port = 0, clock, faults, watcher)
+    private val http = HttpClient.newHttpClient()
     val url = "http://127.0.0.1:${server.address.port}"
 
     /** The declarations in the books, in the order of storing. The office does what is due before it answers. */
     fun books(): List<JsonElement> {
         val request = HttpRequest.newBuilder(URI("$url/books")).build()
-        val answer = HttpClient.newHttpClient().send(request, BodyHandlers.ofString()).body()
+        val answer = http.send(request, BodyHandlers.ofString()).body()
         return Json.parseToJsonElement(answer).jsonArray.map { it.jsonObject.getValue("declaration") }
     }
 

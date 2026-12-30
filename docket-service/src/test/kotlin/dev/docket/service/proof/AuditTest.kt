@@ -183,16 +183,13 @@ class AuditTest {
     }
 
     @Test
-    fun `A4 - other reasons for a person, or a declaration that should be further on its way`() {
+    fun `A4 - other reasons for a person, or a person where none is needed`() {
         val row = needsBroker.toSnapshot()
         val other = row.copy(reasons = listOf(Reason.CodeNotFound(1))).toDeclaration()
         isFound(Check.A4, "declaration 1", sound.withDeclaration(other))
         val withDocuments = sound.withTold(1) { it.copy(approvals = approvals) }
         val stillWithPerson = row.copy(approvals = approvals).toDeclaration()
         isFound(Check.A4, "declaration 1", withDocuments.withDeclaration(stillWithPerson))
-        val draft = EachState(DeclarationId(1)).draft.toSnapshot().copy(approvals = approvals).toDeclaration()
-        val stillDraft = withDocuments.withDeclaration(draft).withHistory(1, "DRAFT", "DRAFT", "DRAFT")
-        isFound(Check.A4, "declaration 1", stillDraft)
     }
 
     @Test

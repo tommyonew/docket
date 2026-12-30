@@ -16,6 +16,7 @@ import dev.docket.domain.duty.assess
 import dev.docket.domain.tariff.Tariff
 import dev.docket.office.FilingLine
 import dev.docket.office.Incident
+import java.time.ZoneOffset
 import dev.docket.office.Filing as Booked
 
 private val OPEN_STATES = setOf("DRAFT", "NEEDS_BROKER", "READY")
@@ -73,13 +74,29 @@ internal class Audit(private val evidence: Evidence, private val tariff: Tariff)
     }
 
     private fun assessments(): List<Finding> = evidence.declarations.map { it.declaration }.flatMap { declaration ->
-        val assessment = declaration.assessment() ?: return@flatMap emptyList()
-        val again = assess(declaration.invoice, declaration.approvals, tariff, assessment.on)
         val name = "declaration ${declaration.id.value}"
-        listOfNotNull("the assessment of $name does not come out again".takeIf { again != Assessed.Done(assessment) }) +
-            assessment.lines.filterNot { it.stepsLeadToIt() }
+        listOfNotNull("the assessment of $name does not come out again".takeUnless { comesOutAgain(declaration) }) +
+            declaration.assessment()?.lines.orEmpty().filterNot { it.stepsLeadToIt() }
                 .map { "the steps of line ${it.line} of $name do not lead to its amounts" }
     }.map { Finding(Check.A4, it) }
+
+    private fun comesOutAgain(declaration: Declaration): Boolean {
+        // Only an assessment has its day. The others were assessed when they were last changed, and without any change
+        // A5 has a finding.
+        val lastChange = evidence.history[declaration.id]?.lastOrNull()?.at
+        val day = declaration.assessment()?.on ?: lastChange?.atOffset(ZoneOffset.UTC)?.toLocalDate() ?: return true
+        val again = assess(declaration.invoice, declaration.approvals, tariff, day)
+        return when (declaration) {
+            // Its type makes sure that a line has no code yet.
+            is Draft -> true
+
+            is NeedsBroker -> again == Assessed.Unclear(declaration.reasons)
+
+            is Ready -> again == Assessed.Done(declaration.assessment)
+
+            is Sent -> again == Assessed.Done(declaration.assessment)
+        }
+    }
 
     private fun histories(): List<Finding> = evidence.declarations.mapNotNull { stored ->
         val changes = evidence.history[stored.declaration.id].orEmpty()
@@ -96,9 +113,11 @@ internal class Audit(private val evidence: Evidence, private val tariff: Tariff)
 
     private fun heard(): List<Finding> {
         val stored = evidence.declarations.map { it.declaration }.associateBy { it.id }
-        val told = evidence.told.associateBy { it.id }
+        val told = evidence.told.groupBy { it.id }
         return (stored.keys + told.keys).mapNotNull { id ->
-            difference(told[id], stored[id])?.let { Finding(Check.A7, "declaration ${id.value} $it") }
+            val callers = told[id].orEmpty()
+            val problem = if (callers.size > 1) "has two callers" else difference(callers.firstOrNull(), stored[id])
+            problem?.let { Finding(Check.A7, "declaration ${id.value} $it") }
         }
     }
 
@@ -121,7 +140,7 @@ internal class Audit(private val evidence: Evidence, private val tariff: Tariff)
     private fun copies(): List<Finding> {
         val slow = evidence.seen.filter { it.incident == Incident.SLOW }.map { it.lrn }.toSet()
         return evidence.seen.filter { it.incident == Incident.COPY_REFUSED && it.lrn !in slow }
-            .map { Finding(Check.A8, "${it.lrn} was sent again although its first request was not slow") }
+            .map { Finding(Check.A8, "${it.lrn} was sent again although none of its requests was slow") }
     }
 }
 

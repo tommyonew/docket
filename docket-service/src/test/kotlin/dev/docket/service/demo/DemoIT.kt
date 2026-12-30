@@ -18,6 +18,8 @@ class DemoIT {
         text shouldContain "line 1: Import control of fluorinated greenhouse gases"
         text shouldContain "Now there is a total: £3,031.20 of duty and VAT."
         text shouldContain "office  | DK000000000001: B2, the answer is lost"
+        text shouldContain "service | send order DK000000000001 is now RECEIVED\n7. The clock of the office"
+        text shouldContain "Warning: the tariff may have changed since it was fetched on 2026-12-26"
         text shouldContain "exactly one entry"
     }
 }

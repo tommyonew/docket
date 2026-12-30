@@ -11,31 +11,40 @@ import dev.docket.service.store.Database
 import dev.docket.service.store.TestClock
 import io.grpc.ManagedChannelBuilder
 import org.slf4j.LoggerFactory
+import org.springframework.beans.factory.config.BeanDefinitionCustomizer
 import org.springframework.beans.factory.getBean
 import org.springframework.boot.runApplication
+import org.springframework.context.ApplicationContextInitializer
 import org.springframework.context.ConfigurableApplicationContext
+import org.springframework.context.support.GenericApplicationContext
 import org.springframework.grpc.server.lifecycle.GrpcServerLifecycle
 import org.springframework.jdbc.core.simple.JdbcClient
+import java.time.Clock
+import java.time.Duration
 import java.time.Instant
+import java.util.function.Supplier
 
 /** `make demo` */
 suspend fun main() {
     (LoggerFactory.getLogger(Logger.ROOT_LOGGER_NAME) as Logger).level = Level.ERROR
     println("PostgreSQL, the fake customs office and the service are starting. Everything in this story is invented.")
-    playDemo("demo", LOG_IN_THE_STORY, ::println)
+    println("It plays on December 28, 2026, two days after the tariff was saved.")
+    playDemo("demo", QUIET, ::println)
 }
 
-/** The log goes between the lines of the story, so that everybody sees what the service does by itself. */
-private val LOG_IN_THE_STORY = listOf(
+/** Nothing but the lines that [ServiceLog] puts into the story. */
+private val QUIET = listOf(
     "--spring.main.banner-mode=off",
-    "--logging.level.root=WARN",
+    "--logging.level.root=ERROR",
     "--logging.level.dev.docket.service.store=INFO",
-    "--logging.pattern.console=      service | %msg%n",
 )
 
-/** The whole service as it really starts, with an empty database and an office that loses its first answer. */
+/** Always the same day, two days after the tariff was saved. On a later one the amounts and the MRN could be others. */
+private val START = Instant.parse("2026-12-28T10:00:00Z")
+
+/** The whole service, with another day, an empty database and an office that loses its first answer. */
 internal suspend fun playDemo(database: String, settings: List<String>, tell: (String) -> Unit): DeclarationReply {
-    val officeClock = TestClock(Instant.now())
+    val officeClock = TestClock(START)
     val office = InventedOffice(officeClock) { lrn, incident -> tell("      office  | $lrn: ${incident.text}") }
     office.faults.ofSending = { _, attempt -> if (attempt == 1) SendFault.LostAnswer else null }
     return office.use {
@@ -44,7 +53,9 @@ internal suspend fun playDemo(database: String, settings: List<String>, tell: (S
             val port = context.getBean<GrpcServerLifecycle>().port
             val channel = ManagedChannelBuilder.forAddress("127.0.0.1", port).usePlaintext().build()
             try {
-                Story(DeclarationServiceCoroutineStub(channel), office, officeClock, tell).play()
+                ServiceLog(tell).use { log ->
+                    Story(DeclarationServiceCoroutineStub(channel), office, officeClock, log, tell).play()
+                }
             } finally {
                 channel.shutdownNow()
             }
@@ -61,4 +72,12 @@ private fun start(database: String, officeUrl: String, settings: List<String>): 
         "--docket.tariff-folder=" + System.getProperty("docket.root") + "/tariff",
         "--docket.office.url=$officeUrl",
         *settings.toTypedArray(),
-    )
+    ) {
+        addInitializers(
+            ApplicationContextInitializer<GenericApplicationContext> { context ->
+                val clock = Clock.offset(Clock.systemUTC(), Duration.between(Instant.now(), START))
+                val instead = BeanDefinitionCustomizer { it.isPrimary = true }
+                context.registerBean("clockOfTheStory", Clock::class.java, Supplier { clock }, instead)
+            },
+        )
+    }

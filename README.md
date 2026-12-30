@@ -16,7 +16,7 @@ cd docket
 make demo
 ```
 
-On a Mac this needs Java 17 from Homebrew (`brew install openjdk@17`). The first run fetches the libraries and the image of PostgreSQL, so it takes a few minutes. After that it takes about ten seconds.
+It needs Java 17. On a Mac the Makefile finds the one from Homebrew (`brew install openjdk@17`). Elsewhere, set `JAVA_HOME` first. The first run fetches the libraries and the image of PostgreSQL, so it takes a few minutes. After that it takes about ten seconds.
 
 The demo files one declaration. An invoice with two lines comes in, one of them needs more documents, a person names them, and the service explains every amount. Then the office stores the declaration and loses its answer:
 
@@ -25,11 +25,12 @@ The demo files one declaration. An invoice with two lines comes in, one of them 
       service | declaration 1 is now FILING
       office  | DK000000000001: B2, the answer is lost
       service | send order DK000000000001 is tried again in 1 s: the connection broke before an answer came
-6. The clock of the office goes on by two minutes, and its notices come.
+6. The service does not know whether it arrived. So it asks first, and the office has it.
       service | send order DK000000000001 is now RECEIVED
+7. The clock of the office goes on by two minutes, and its notices come.
       service | declaration 1 is now ACCEPTED because of notice n-1
       service | declaration 1 is now RELEASED because of notice n-2
-7. The goods are released, with the MRN 26GB00000000000001.
+8. The goods are released, with the MRN 26GB00000000000001.
    The books of the office have exactly one entry, although the first answer never came.
 ```
 
@@ -37,10 +38,10 @@ The demo files one declaration. An invoice with two lines comes in, one of them 
 
 | Promise | How | What checks it |
 | --- | --- | --- |
-| Nothing is filed twice. | A declaration has one reference number, made from its own id. After an unclear answer the service asks the office before it sends again. When a day has passed, it does not send again at all. | `make proof` |
+| Nothing is filed twice. | A declaration has one reference number, made from its own id. After an unclear answer the service asks the office before it sends again. When a day has passed, it does not send again at all. | `make proof`, and tests of the limits in time |
 | Nothing that was filed is forgotten. | The filing and the order to send it are stored in one transaction, before the caller gets an answer. | `make proof` |
 | A declaration cannot make an illegal move. | Each state is a Kotlin type of its own and has only its own moves. The tables refuse a row that does not fit its state. | A test that runs the compiler on wrong code, and tests with PostgreSQL |
-| Every amount can be explained. | The duty rules return their steps, not only a number. | `make proof` works every amount out again |
+| Every amount can be explained. | The duty rules return their steps, not only a number. | Tests with real tariff files check the rules, and `make proof` checks that the steps lead to the amounts |
 | The program does not guess. | A tariff measure without a rule always leads to a person. | Tests with real tariff files |
 
 `make proof` files 200 invented declarations a round, through lost requests, lost answers, wrong error codes, slow requests, and notices that come twice, late or in the wrong order. In every third round the service stands still for three days. Then an audit compares three things: what the caller heard, the tables, and the books of the office. [The saved run](docs/results/proof.md) has the numbers.
