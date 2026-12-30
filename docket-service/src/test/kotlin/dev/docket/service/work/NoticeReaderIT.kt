@@ -147,7 +147,10 @@ class NoticeReaderIT : WorkerIT() {
             """,
         ).update()
         jdbc.sql("CREATE TRIGGER planted BEFORE UPDATE ON declaration FOR EACH ROW EXECUTE FUNCTION planted()").update()
-        logged { read() }.single() shouldStartWith "ERROR the notices n-1 cannot be applied: "
+        val line = logged { read() }.single()
+        // Four are sent at the same time, so the office gives the numbers in any order.
+        val id = jdbc.sql("SELECT notice_id FROM notice WHERE status = 'WAITING'").query(String::class.java).single()
+        line shouldStartWith "ERROR the notices $id cannot be applied: "
         lrns.map { states(it).last() } shouldBe listOf("FILING", "ACCEPTED", "ACCEPTED")
         removePlantedError()
         read()

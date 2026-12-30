@@ -8,10 +8,12 @@ import java.net.ConnectException
 import java.net.http.HttpClient
 import java.net.http.HttpRequest
 import java.net.http.HttpRequest.BodyPublishers
+import java.net.http.HttpResponse
 import java.net.http.HttpResponse.BodyHandlers
 import java.time.Duration
 
 private val SHORTEST_TIMEOUT = Duration.ofSeconds(1)
+private const val NO_PAGE = "the office sent something that is no list of new notices"
 
 /** Does the office have this LRN? */
 sealed interface AskResult {
@@ -74,20 +76,24 @@ class OfficeClient(private val address: OfficeAddress, private val timeout: Dura
     }
 
     /** The notices with a higher number than [seq]. */
-    suspend fun noticesAfter(seq: Long): NoticesResult = TODO("$seq")
+    suspend fun noticesAfter(seq: Long): NoticesResult {
+        val answer = answerTo(request("/notices?after=$seq").GET())
+        if (answer.status != 200) return NoticesResult.Unclear(answer.text)
+        return readPage(answer.body, seq)?.let(NoticesResult::Page) ?: NoticesResult.Unclear(NO_PAGE)
+    }
 
     private fun request(path: String) = HttpRequest.newBuilder(address.uri.resolve(path))
 
     /** Without a [status] there was no answer. */
-    private class Answer(val status: Int?, val text: String)
+    private class Answer(val status: Int?, val text: String, val body: String)
 
-    private fun noAnswer(why: String) = Answer(status = null, why)
+    private fun noAnswer(why: String) = Answer(status = null, why, body = "")
 
     private suspend fun answerTo(request: HttpRequest.Builder): Answer = try {
         // The timeout of the Java client ends with the headers, and this one also covers the rest of the answer.
-        when (val status = withTimeoutOrNull(timeout) { statusOf(request.build()) }) {
+        when (val response = withTimeoutOrNull(timeout) { responseTo(request.build()) }) {
             null -> noAnswer("no answer within ${timeout.toSeconds()} s")
-            else -> Answer(status, "the office answered $status")
+            else -> Answer(response.statusCode(), "the office answered ${response.statusCode()}", response.body())
         }
     } catch (_: ConnectException) {
         noAnswer("the office cannot be reached")
@@ -95,12 +101,12 @@ class OfficeClient(private val address: OfficeAddress, private val timeout: Dura
         noAnswer("the connection broke before an answer came")
     }
 
-    private suspend fun statusOf(request: HttpRequest): Int {
-        val answer = http.sendAsync(request, BodyHandlers.discarding())
+    private suspend fun responseTo(request: HttpRequest): HttpResponse<String> {
+        val answer = http.sendAsync(request, BodyHandlers.ofString())
         return try {
             // A cancelled await() ends its future with cancel(false), which leaves the connection open. Here that is
             // only the second future, so the first one can still be cancelled in the way that closes the connection.
-            answer.thenApply { it.statusCode() }.await()
+            answer.thenApply { it }.await()
         } finally {
             answer.cancel(true)
         }

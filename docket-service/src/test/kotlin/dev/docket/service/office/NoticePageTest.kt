@@ -88,6 +88,7 @@ class NoticePageTest {
             noticeJson(1, "ACCEPTED", mrn = null),
             noticeJson(1, "RELEASED", mrn = "26gb"),
             right.replace(AT, "yesterday"),
+            right.replace(AT, "+300000-01-01T00:00:00Z"),
             right.replace("\"problems\": []", "\"problems\": 1e999999"),
             right.replace("\"lrn\": \"DK000000000001\",", ""),
         ).forEach { json -> withClue(json) { read(json) shouldBe null } }

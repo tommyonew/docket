@@ -1,7 +1,7 @@
 package dev.docket.service.store
 
 import dev.docket.domain.duty.OFFICE_NAME
-import dev.docket.domain.duty.requireName
+import dev.docket.domain.duty.requirePersonName
 
 private val REQUEST_ID = Regex("[A-Za-z0-9_-]{1,64}")
 
@@ -21,7 +21,7 @@ sealed interface Actor {
 @JvmInline
 value class Person(override val name: String) : Actor {
     init {
-        requireName(name, "the name of the person")
+        requirePersonName(name)
     }
 }
 

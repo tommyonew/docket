@@ -40,6 +40,10 @@ private const val SELECT_BY_ID = "$SELECT WHERE id = :id"
 
 private const val SELECT_BY_REQUEST_ID = "$SELECT WHERE request_id = :requestId"
 
+private const val LOCK_BY_LRN = "$SELECT WHERE lrn = :lrn FOR UPDATE"
+
+private const val COUNT_MRN = "SELECT count(*) FROM declaration WHERE mrn = :mrn"
+
 private const val INSERT_HISTORY = """
 INSERT INTO history (declaration_id, version, state, actor, at)
 VALUES (:id, :version, :state, :actor, :at)
@@ -74,9 +78,19 @@ class DeclarationRows(private val jdbc: JdbcClient) {
 
     fun find(requestId: RequestId): Stored? = jdbc.sql(SELECT_BY_REQUEST_ID).param("requestId", requestId.text).stored()
 
+    /** Nobody else changes it until the transaction ends. [lrn] is a text of the office, so it can be anything. */
+    internal fun lock(lrn: String): Stored? {
+        checkTransaction()
+        return jdbc.sql(LOCK_BY_LRN).param("lrn", lrn).stored()
+    }
+
+    internal fun isTaken(mrn: Mrn): Boolean =
+        jdbc.sql(COUNT_MRN).param("mrn", mrn.text).query(Int::class.java).single() > 0
+
     /** False when someone else has changed the row since it was [seen]. Then nothing is stored. */
     fun update(seen: Stored, next: Declaration, by: Actor, at: Instant): Boolean {
         checkTransaction()
+        check(next.id == seen.declaration.id) { "declaration ${seen.declaration.id.value} cannot become another one" }
         val row = next.toSnapshot()
         val updated = jdbc.sql(UPDATE)
             .param("id", row.id.value)

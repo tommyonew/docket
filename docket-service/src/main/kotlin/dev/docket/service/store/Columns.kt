@@ -1,5 +1,6 @@
 package dev.docket.service.store
 
+import dev.docket.service.asStored
 import kotlinx.serialization.json.Json
 import org.springframework.jdbc.core.simple.JdbcClient.StatementSpec
 import org.springframework.transaction.support.TransactionSynchronizationManager
@@ -9,10 +10,8 @@ import java.time.Clock
 import java.time.Instant
 import java.time.OffsetDateTime
 import java.time.ZoneOffset
-import java.time.temporal.ChronoUnit
 
-/** PostgreSQL keeps microseconds. A time with more would come back as another one. */
-internal fun Clock.now(): Instant = instant().truncatedTo(ChronoUnit.MICROS)
+internal fun Clock.now(): Instant = instant().asStored()
 
 /**
  * Without a transaction, an error after the first statement would leave a declaration without its history, and the lock
