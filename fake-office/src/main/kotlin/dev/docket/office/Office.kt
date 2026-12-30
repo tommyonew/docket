@@ -10,7 +10,7 @@ private val SAME_LRN_REFUSED = Duration.ofHours(48)
 private const val NOTICES_AT_ONCE = 100
 
 /** The books, the notices and everything that is still to come. One thread at a time may use it. */
-internal class Office(private val clock: Clock, private val faults: Faults) {
+internal class Office(private val clock: Clock, private val faults: Faults, private val watcher: Watcher) {
     private class Stored(val at: Instant, val filing: Filing)
 
     private class Due(val at: Instant, val number: Int, val action: () -> Unit)
