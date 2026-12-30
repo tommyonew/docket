@@ -227,15 +227,15 @@ class AuditTest {
     fun `A7 - a filing that the caller heard of and nobody stored`() {
         val id = DeclarationId(5)
         val heard = sound.copy(told = sound.told + Told(id, INVOICE, approvals, Pence(303_120)))
-        isFound(Check.A7, "declaration 5", heard)
+        isFound(Check.A7, "declaration 5 is not stored", heard)
         val stillReady = heard.copy(declarations = sound.declarations + Stored(EachState(id).ready, version = 3))
-        isFound(Check.A7, "declaration 5", stillReady.withHistory(5, "DRAFT", "DRAFT", "READY"))
+        isFound(Check.A7, "declaration 5 is READY", stillReady.withHistory(5, "DRAFT", "DRAFT", "READY"))
     }
 
     @Test
     fun `A7 - a declaration that says something else than its caller`() {
         isFound(Check.A7, "declaration 1", sound.copy(told = sound.told.drop(1)))
-        isFound(Check.A7, "declaration 2", sound.withTold(2) { it.copy(filedTotal = null) })
+        isFound(Check.A7, "declaration 2 is RELEASED", sound.withTold(2) { it.copy(filedTotal = null) })
         isFound(Check.A7, "declaration 2", sound.withTold(2) { it.copy(filedTotal = Pence(303_121)) })
         val other = INVOICE.copy(transportToBorder = Pence(0))
         isFound(Check.A7, "declaration 2", sound.withTold(2) { it.copy(invoice = other) })

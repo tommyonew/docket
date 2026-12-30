@@ -2,12 +2,12 @@
 
 Made with `make proof SEEDS=20` on a Mac mini (Apple M1, 8 GB). It took five minutes. The tables are as the run wrote them.
 
-20 rounds, 4000 declarations, commit 9ab44b3<br>
+20 rounds, 4000 declarations, commit 03ce7c5<br>
 2026-12-30, Mac OS X aarch64, Java 17.0.21.1, PostgreSQL 16.16 in a container
 
 | Seed | Three days stopped | Declarations | In the books | With a person | Findings | Seconds |
 | --- | --- | --- | --- | --- | --- | --- |
-| 1 | no | 200 | 182 | 0 | 0 | 14 |
+| 1 | no | 200 | 182 | 0 | 0 | 13 |
 | 2 | no | 200 | 184 | 0 | 0 | 15 |
 | 3 | yes | 200 | 155 | 18 | 0 | 11 |
 | 4 | no | 200 | 181 | 0 | 0 | 13 |
@@ -16,17 +16,17 @@ Made with `make proof SEEDS=20` on a Mac mini (Apple M1, 8 GB). It took five min
 | 7 | no | 200 | 176 | 0 | 0 | 16 |
 | 8 | no | 200 | 179 | 0 | 0 | 13 |
 | 9 | yes | 200 | 143 | 21 | 0 | 10 |
-| 10 | no | 200 | 179 | 0 | 0 | 17 |
+| 10 | no | 200 | 179 | 0 | 0 | 16 |
 | 11 | no | 200 | 183 | 0 | 0 | 17 |
 | 12 | yes | 200 | 157 | 25 | 0 | 9 |
-| 13 | no | 200 | 170 | 0 | 0 | 15 |
-| 14 | no | 200 | 172 | 0 | 0 | 20 |
+| 13 | no | 200 | 170 | 0 | 0 | 14 |
+| 14 | no | 200 | 172 | 0 | 0 | 18 |
 | 15 | yes | 200 | 164 | 18 | 0 | 14 |
-| 16 | no | 200 | 180 | 0 | 0 | 18 |
+| 16 | no | 200 | 180 | 0 | 0 | 17 |
 | 17 | no | 200 | 183 | 0 | 0 | 16 |
 | 18 | yes | 200 | 161 | 22 | 0 | 10 |
 | 19 | no | 200 | 180 | 0 | 0 | 10 |
-| 20 | no | 200 | 186 | 0 | 0 | 20 |
+| 20 | no | 200 | 186 | 0 | 0 | 19 |
 
 | What happened | How often |
 | --- | --- |
@@ -53,7 +53,7 @@ Made with `make proof SEEDS=20` on a Mac mini (Apple M1, 8 GB). It took five min
 | Patch | What the audit or the golden test says |
 | --- | --- |
 | None | green |
-| X1, each try gets a new reference number | A2: the books have an entry that nobody filed |
+| X1, each try after the first one gets a new reference number | A2: the books have an entry that nobody filed |
 | X2, the worker never asks and never stops | A2: the books have DK000000000015 2 times |
 | X3, the order to send is stored after the commit | A1: DK000000000011 has 0 send orders |
 | X4, a notice that is too early is thrown away | A3: DK000000000005 ended as ACCEPTED |
