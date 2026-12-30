@@ -21,6 +21,7 @@ public fun requireName(text: String, what: String) {
 /** The history calls the customs office by [OFFICE_NAME], so a person cannot have this name. */
 public fun requirePersonName(text: String) {
     requireName(text, "the name of the person")
+    require(!text.trim().equals(OFFICE_NAME, ignoreCase = true)) { "'$OFFICE_NAME' is not the name of a person" }
 }
 
 public data class InvoiceLine(val number: Int, val description: String, val value: Pence, val origin: Origin) {
