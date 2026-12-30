@@ -16,7 +16,7 @@ Docket is going to be a small customs filing service in Kotlin and Spring Boot. 
 - **A fake customs office that goes wrong.** `make office` starts it. It loses requests and answers, stores a declaration although it said 500, and sends notices twice, late or in the wrong order. The faults come from a seed, so the same declarations meet the same faults again.
 - **Filing once.** The service brings each filed declaration to the office, through all of these faults and through a crash at any point. After an unclear answer it asks the office before it sends again. When a day has passed and the office has never heard of a declaration, a person must decide.
 - **Following the office.** The service reads the notices of the office, stores them first and applies them later, so a crash loses none. Notices that come twice, late or in the wrong order lead to the same end. One that does not fit changes nothing and goes to a person.
-- **One list for a person.** `ListForPerson` has everything that the service cannot settle alone: declarations that need a broker, filed ones that it does not send again, and notices that do not fit.
+- **One list for a person.** `ListForPerson` has everything that the service cannot settle alone: declarations that need a broker, filed ones that it does not send again, and notices that do not fit. When the office is away or sends something that is no list of notices, only the log says so.
 
 ## Still to come
 

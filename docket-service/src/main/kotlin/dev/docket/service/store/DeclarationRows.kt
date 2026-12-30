@@ -45,7 +45,7 @@ private const val SELECT_UNCLEAR = "$SELECT WHERE state = 'NEEDS_BROKER' ORDER B
 
 private const val LOCK_BY_LRN = "$SELECT WHERE lrn = :lrn FOR UPDATE"
 
-private const val COUNT_MRN = "SELECT count(*) FROM declaration WHERE mrn = :mrn"
+private const val IS_TAKEN = "SELECT EXISTS (SELECT 1 FROM declaration WHERE mrn = :mrn)"
 
 private const val INSERT_HISTORY = """
 INSERT INTO history (declaration_id, version, state, actor, at)
@@ -83,7 +83,7 @@ class DeclarationRows(private val jdbc: JdbcClient) {
 
     /** The oldest first. */
     internal fun unclear(): List<NeedsBroker> =
-        jdbc.sql(SELECT_UNCLEAR).query { row, _ -> row.readDeclaration() }.list().filterIsInstance<NeedsBroker>()
+        jdbc.sql(SELECT_UNCLEAR).query { row, _ -> row.readDeclaration() as NeedsBroker }.list()
 
     /** Nobody else changes it until the transaction ends. [lrn] is a text of the office, so it can be anything. */
     internal fun lock(lrn: String): Stored? {
@@ -92,7 +92,7 @@ class DeclarationRows(private val jdbc: JdbcClient) {
     }
 
     internal fun isTaken(mrn: Mrn): Boolean =
-        jdbc.sql(COUNT_MRN).param("mrn", mrn.text).query(Int::class.java).single() > 0
+        jdbc.sql(IS_TAKEN).param("mrn", mrn.text).query(Boolean::class.java).single()
 
     /** False when someone else has changed the row since it was [seen]. Then nothing is stored. */
     fun update(seen: Stored, next: Declaration, by: Actor, at: Instant): Boolean {

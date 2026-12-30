@@ -106,11 +106,10 @@ class NoticePageTest {
     }
 
     @Test
-    fun `a notice with values inside values without an end does not stop the page`() {
+    fun `a page with values inside values without an end is no page, and no error either`() {
         val deep = "[".repeat(50_000) + "]".repeat(50_000)
         val first = """{ "seq": 1, "noticeId": "n-1", "kind": $deep }"""
-        val page = readPage("[$first, ${noticeJson(2, "ACCEPTED")}]", after = 0)
-        page.shouldNotBeNull().map { readNotice(it.body, LRN) != null } shouldBe listOf(false, true)
+        readPage("[$first, ${noticeJson(2, "ACCEPTED")}]", after = 0) shouldBe null
     }
 
     @Test

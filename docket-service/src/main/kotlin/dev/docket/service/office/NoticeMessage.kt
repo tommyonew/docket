@@ -9,6 +9,7 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.decodeFromJsonElement
 import kotlinx.serialization.json.encodeToJsonElement
 import kotlinx.serialization.json.jsonArray
@@ -18,7 +19,10 @@ import java.time.Instant
 
 private val NOTICE_ID = Regex("[!-~]{1,40}")
 private const val LRN_COLUMN = 22
-private val LATEST = Instant.parse("9999-12-31T00:00:00Z")
+
+/** PostgreSQL has no year 300000, and it turns a time long before our own into another one. */
+private val POSSIBLE_TIMES = Instant.parse("2000-01-01T00:00:00Z")..Instant.parse("9999-12-31T00:00:00Z")
+
 private val READER = Json { ignoreUnknownKeys = true }
 
 /** Given by the office. A copy of a notice has the same one. */
@@ -54,7 +58,7 @@ internal fun readPage(text: String, after: Long): List<NewNotice>? = orNull {
 internal fun readNotice(body: JsonObject, lrn: Lrn): Notice? = orNull {
     val message = READER.decodeFromJsonElement<NoticeMessage>(body)
     val at = Instant.parse(message.at).asStored()
-    require(at < LATEST) { "the database has no such time" }
+    require(at in POSSIBLE_TIMES) { "nothing was filed at such a time" }
     when (message.kind) {
         NoticeMessage.Kind.ACCEPTED -> Notice.AcceptedNotice(lrn, at, Mrn(message.mrn.orEmpty()))
         NoticeMessage.Kind.REFUSED -> Notice.RefusedNotice(lrn, at, message.problems)
@@ -67,7 +71,7 @@ private fun JsonObject.toNewNotice(): NewNotice {
     return NewNotice(textOf("seq").toLong(), NoticeId(textOf("noticeId")), lrn, storedBody())
 }
 
-private fun JsonObject.textOf(name: String): String = (get(name) as? JsonPrimitive)?.content.orEmpty()
+private fun JsonObject.textOf(name: String): String = (get(name) as? JsonPrimitive)?.contentOrNull.orEmpty()
 
 /** Something that the database could refuse would stop every notice after it, so nothing is stored as it came. */
 private fun JsonObject.storedBody(): JsonObject {
@@ -82,11 +86,16 @@ private fun JsonObject.storedBody(): JsonObject {
     return Json.encodeToJsonElement(storable).jsonObject
 }
 
-/** The two exceptions of a text that is no JSON, no number, no time or no value of its type. */
+/**
+ * The two exceptions of a text that is no JSON, no number, no time or no value of its type. The third one comes from
+ * the JSON library, which calls itself for each value inside another one, and the office decides how many there are.
+ */
 private inline fun <T> orNull(read: () -> T): T? = try {
     read()
 } catch (_: IllegalArgumentException) {
     null
 } catch (_: DateTimeException) {
+    null
+} catch (_: StackOverflowError) {
     null
 }

@@ -31,6 +31,8 @@ SELECT notice_id, lrn, why, received_at FROM notice WHERE status = 'CONFLICT' OR
 /** The status names of 4.1. */
 internal enum class NoticeStatus { WAITING, APPLIED, REPEATED, CONFLICT }
 
+internal class WaitingNotice(val lrn: String, val id: NoticeId)
+
 internal class StoredNotice(val lrn: String, val body: JsonObject, val status: NoticeStatus)
 
 /** The tables `notice` and `notice_cursor`. */
@@ -54,9 +56,10 @@ class NoticeRows(private val jdbc: JdbcClient) {
         jdbc.sql(MOVE_CURSOR).param("seq", seq).update()
     }
 
-    /** The LRN of each one that waits, in the order in which they came. */
-    internal fun waiting(): List<Pair<String, NoticeId>> =
-        jdbc.sql(SELECT_WAITING).query { row, _ -> row.text("lrn") to NoticeId(row.text("notice_id")) }.list()
+    /** In the order in which they came. */
+    internal fun waiting(): List<WaitingNotice> = jdbc.sql(SELECT_WAITING).query { row, _ ->
+        WaitingNotice(row.text("lrn"), NoticeId(row.text("notice_id")))
+    }.list()
 
     internal fun conflicts(): List<NoticeConflict> = jdbc.sql(SELECT_CONFLICTS).query { row, _ ->
         val receivedAt = checkNotNull(row.timeOrNull("received_at")) { "received_at is empty" }

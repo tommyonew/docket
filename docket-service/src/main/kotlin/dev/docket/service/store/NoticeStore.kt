@@ -55,7 +55,7 @@ class NoticeStore(
     }
 
     /** Those of one declaration together, in the order in which they came. */
-    fun waiting(): List<List<NoticeId>> = notices.waiting().groupBy({ it.first }, { it.second }).values.toList()
+    fun waiting(): List<List<NoticeId>> = notices.waiting().groupBy({ it.lrn }, { it.id }).values.toList()
 
     /** TX-7 */
     fun apply(id: NoticeId): ApplyResult {
@@ -63,7 +63,7 @@ class NoticeStore(
             val stored = notices.lock(id)
             if (stored.status == NoticeStatus.WAITING) applyWaiting(id, stored) else Applied(ApplyResult.DoneBefore)
         }
-        log(id, applied)
+        logChanges(id, applied)
         return applied.result
     }
 
@@ -108,7 +108,7 @@ class NoticeStore(
         ApplyResult.TooEarly, ApplyResult.DoneBefore -> Unit
     }
 
-    private fun log(id: NoticeId, applied: Applied) {
+    private fun logChanges(id: NoticeId, applied: Applied) {
         applied.settled?.let { log.info("send order {} is now RECEIVED because of notice {}", it.text, id.text) }
         when (val result = applied.result) {
             is ApplyResult.Moved -> {

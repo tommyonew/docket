@@ -44,8 +44,8 @@ class NoticeReader(private val notices: NoticeStore, private val office: OfficeC
         var last = cursor
         while (true) {
             val page = when (val answer = office.noticesAfter(last)) {
-                is NoticesResult.Page -> answer.notices.also { report(problem = null) }
-                is NoticesResult.Unclear -> return@flow report(answer.problem)
+                is NoticesResult.Page -> answer.notices.also { report(last, problem = null) }
+                is NoticesResult.Unclear -> return@flow report(last, answer.problem)
             }
             last = page.maxOfOrNull { it.seq } ?: return@flow
             emit(page)
@@ -59,13 +59,13 @@ class NoticeReader(private val notices: NoticeStore, private val office: OfficeC
         } while (results.any { it is ApplyResult.Moved })
     }
 
-    private fun report(problem: String?) {
+    private fun report(cursor: Long, problem: String?) {
         if (problem == knownProblem) return
         knownProblem = problem
         if (problem == null) {
             log.info("the notices can be read again")
         } else {
-            log.warn("the notices cannot be read: {}", problem)
+            log.warn("the notices after {} cannot be read: {}", cursor, problem)
         }
     }
 }
