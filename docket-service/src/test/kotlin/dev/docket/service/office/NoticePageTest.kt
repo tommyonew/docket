@@ -12,6 +12,7 @@ import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.types.shouldBeInstanceOf
 import kotlinx.coroutines.runBlocking
+import kotlinx.serialization.json.jsonPrimitive
 import org.junit.jupiter.api.Test
 import java.net.URI
 import java.time.Duration
@@ -65,7 +66,9 @@ class NoticePageTest {
         val wrong = listOf("", "{}", "[7]", "[{}]", "[$right", "[${right.replace("8", "null")}]") +
             listOf(noticeJson(7, "ACCEPTED"), noticeJson(8, "ACCEPTED", id = ""), noticeJson(8, "ACCEPTED", id = "a b"))
                 .map { "[$right, $it]" } +
-            "[${noticeJson(8, "ACCEPTED", id = "x".repeat(41))}]"
+            "[${noticeJson(8, "ACCEPTED", id = "x".repeat(41))}]" +
+            "[${right.replace("\"n-8\"", "null")}]" +
+            "[${right.replace("\"noticeId\": \"n-8\",", "")}]"
         wrong.forEach { page -> withClue(page) { readPage(page, after = 7) shouldBe null } }
     }
 
@@ -89,9 +92,25 @@ class NoticePageTest {
             noticeJson(1, "RELEASED", mrn = "26gb"),
             right.replace(AT, "yesterday"),
             right.replace(AT, "+300000-01-01T00:00:00Z"),
+            right.replace(AT, "-5000-01-01T00:00:00Z"),
             right.replace("\"problems\": []", "\"problems\": 1e999999"),
             right.replace("\"lrn\": \"DK000000000001\",", ""),
         ).forEach { json -> withClue(json) { read(json) shouldBe null } }
+    }
+
+    @Test
+    fun `the text of a notice that makes no sense is kept, so a person can see what came`() {
+        val json = """{"seq":1,"noticeId":"n-1","lrn":"DK000000000001","kind":"LOST ?"}"""
+        val kept = newNotice(json.replace("?", "\\ud83d")).body.getValue("unreadable").jsonPrimitive.content
+        kept shouldBe json.replace("?", "\uFFFD")
+    }
+
+    @Test
+    fun `a notice with values inside values without an end does not stop the page`() {
+        val deep = "[".repeat(50_000) + "]".repeat(50_000)
+        val first = """{ "seq": 1, "noticeId": "n-1", "kind": $deep }"""
+        val page = readPage("[$first, ${noticeJson(2, "ACCEPTED")}]", after = 0)
+        page.shouldNotBeNull().map { readNotice(it.body, LRN) != null } shouldBe listOf(false, true)
     }
 
     @Test

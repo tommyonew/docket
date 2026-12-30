@@ -15,9 +15,11 @@ import dev.docket.domain.filing.Notice.ReleasedNotice
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.types.shouldBeInstanceOf
 import io.kotest.property.Arb
+import io.kotest.property.RandomSource
 import io.kotest.property.arbitrary.element
+import io.kotest.property.arbitrary.flatMap
 import io.kotest.property.arbitrary.list
-import io.kotest.property.arbitrary.map
+import io.kotest.property.arbitrary.shuffle
 import io.kotest.property.checkAll
 import kotlinx.coroutines.runBlocking
 import org.junit.jupiter.api.Test
@@ -28,9 +30,9 @@ class AnyOrderPropertyTest {
     private val isReleased = ReleasedNotice(Lrn(ID), released.releasedAt, MRN)
     private val isRefused = RefusedNotice(Lrn(ID), accepted.acceptedAt, PROBLEMS)
 
-    /** Every one of [notices] at least once, with copies, in any order. */
+    /** Every one of [notices] at least once, with copies, in any order. The seed of a failure gives the same order again. */
     private fun shuffled(vararg notices: Notice): Arb<List<Notice>> =
-        Arb.list(Arb.element(notices.toList()), 0..6).map { copies -> (copies + notices).shuffled() }
+        Arb.list(Arb.element(notices.toList()), 0..6).flatMap { copies -> Arb.shuffle(copies + notices) }
 
     /** Like the reader: one that is too early waits, and is tried again after the next move. */
     private fun after(notices: List<Notice>): Declaration {
@@ -47,6 +49,13 @@ class AnyOrderPropertyTest {
         val (notice, move) = decided.firstOrNull { it.second is Decision.Move }
             ?: return current to decided.filter { it.second == Decision.TooEarly }.map { it.first }
         return tryAll(move.shouldBeInstanceOf<Decision.Move>().next, waiting - notice)
+    }
+
+    @Test
+    fun `one seed gives one order, so a failure can be repeated`() {
+        val orders = shuffled(isAccepted, isReleased)
+        val (first, second) = List(2) { orders.samples(RandomSource.seeded(7)).take(50).map { it.value }.toList() }
+        second shouldBe first
     }
 
     @Test

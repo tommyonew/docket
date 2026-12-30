@@ -163,7 +163,7 @@ class NoticeReaderIT : WorkerIT() {
         val port = office.url.substringAfterLast(":").toInt()
         office.close()
         logged { repeat(3) { read(reader) } } shouldBe
-            listOf("WARN the notices cannot be read: the office cannot be reached")
+            listOf("WARN the notices after 0 cannot be read: the office cannot be reached")
         OfficeServer(port, clock, office.faults).use {
             logged { repeat(2) { read(reader) } } shouldBe listOf("INFO the notices can be read again")
         }
