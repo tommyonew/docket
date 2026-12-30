@@ -130,7 +130,7 @@ private fun Invoice.toMessage(): InvoiceMessage {
     }
 }
 
-private fun Instant.toMessage(): Timestamp {
+internal fun Instant.toMessage(): Timestamp {
     val from = this
     return timestamp {
         seconds = from.epochSecond

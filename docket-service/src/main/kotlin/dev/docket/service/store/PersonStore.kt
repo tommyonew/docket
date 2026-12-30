@@ -25,5 +25,6 @@ class PersonStore(
     private val sendOrders: SendOrderRows,
     private val notices: NoticeRows,
 ) {
-    fun list(): ForPerson = TODO("$declarations $sendOrders $notices")
+    /** The orders before the conflicts: a notice that comes in between can show up twice, but it never hides anything. */
+    fun list(): ForPerson = ForPerson(declarations.unclear(), sendOrders.forPerson(), notices.conflicts())
 }

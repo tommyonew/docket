@@ -42,6 +42,13 @@ SET status = 'RECEIVED', leased_until = NULL, last_problem = NULL
 WHERE lrn = :lrn AND status <> 'RECEIVED'
 """
 
+private const val SELECT_FOR_PERSON = """
+SELECT d.id, o.first_sent_at, o.last_problem
+FROM send_order o JOIN declaration d ON d.lrn = o.lrn
+WHERE o.status = 'WITH_PERSON'
+ORDER BY o.first_sent_at, o.lrn
+"""
+
 /** A send order and the stored text that goes to the office. */
 internal class DueOrder(val order: SendOrder, val body: StoredMessage)
 
@@ -82,6 +89,10 @@ class SendOrderRows(private val jdbc: JdbcClient) {
         // Without a stored lease the order would be sent again and again.
         check(changed == 1) { "send order ${lrn.text} is not there, so its declaration has another LRN" }
     }
+
+    internal fun forPerson(): List<OrderForPerson> = jdbc.sql(SELECT_FOR_PERSON).query { row, _ ->
+        OrderForPerson(Lrn(DeclarationId(row.getLong("id"))), row.timeOrNull("first_sent_at"), row.text("last_problem"))
+    }.list()
 
     /** The office has the declaration for sure. False when that was known. */
     internal fun settle(lrn: Lrn): Boolean {

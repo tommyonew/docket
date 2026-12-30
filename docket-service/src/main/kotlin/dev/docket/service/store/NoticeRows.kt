@@ -24,6 +24,10 @@ private const val LOCK = "SELECT lrn, body, status FROM notice WHERE notice_id =
 
 private const val FINISH = "UPDATE notice SET status = :status, why = :why WHERE notice_id = :noticeId"
 
+private const val SELECT_CONFLICTS = """
+SELECT notice_id, lrn, why, received_at FROM notice WHERE status = 'CONFLICT' ORDER BY received_at, seq
+"""
+
 /** The status names of 4.1. */
 internal enum class NoticeStatus { WAITING, APPLIED, REPEATED, CONFLICT }
 
@@ -53,6 +57,11 @@ class NoticeRows(private val jdbc: JdbcClient) {
     /** The LRN of each one that waits, in the order in which they came. */
     internal fun waiting(): List<Pair<String, NoticeId>> =
         jdbc.sql(SELECT_WAITING).query { row, _ -> row.text("lrn") to NoticeId(row.text("notice_id")) }.list()
+
+    internal fun conflicts(): List<NoticeConflict> = jdbc.sql(SELECT_CONFLICTS).query { row, _ ->
+        val receivedAt = checkNotNull(row.timeOrNull("received_at")) { "received_at is empty" }
+        NoticeConflict(NoticeId(row.text("notice_id")), row.text("lrn"), row.text("why"), receivedAt)
+    }.list()
 
     /** Another reader that wants the same one waits until the transaction ends. */
     internal fun lock(id: NoticeId): StoredNotice {

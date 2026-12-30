@@ -63,7 +63,8 @@ class DeclarationGrpcService(private val store: DeclarationStore, private val fo
     override suspend fun explainDeclaration(request: GetDeclarationRequest): ExplainReply =
         find(request).toExplanation()
 
-    override suspend fun listForPerson(request: ListForPersonRequest): ListForPersonReply = TODO("$forPerson")
+    override suspend fun listForPerson(request: ListForPersonRequest): ListForPersonReply =
+        inDatabase { forPerson.list() }.toReply()
 
     private suspend fun find(request: GetDeclarationRequest): Declaration {
         val id: DeclarationId = fromRequest { request.toId() }

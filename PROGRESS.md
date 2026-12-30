@@ -1,5 +1,5 @@
 # Progress
-Now: S09 is merged. S10 is next.
+Now: S10, started on `slice/S10`.
 
 | Slice | Date | Commit | Decisions |
 | --- | --- | --- | --- |

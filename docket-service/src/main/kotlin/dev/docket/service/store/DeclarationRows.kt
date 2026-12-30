@@ -5,6 +5,7 @@ import dev.docket.domain.declaration.DeclarationId
 import dev.docket.domain.declaration.DeclarationSnapshot
 import dev.docket.domain.declaration.Draft
 import dev.docket.domain.declaration.Mrn
+import dev.docket.domain.declaration.NeedsBroker
 import dev.docket.domain.declaration.State
 import dev.docket.domain.declaration.toDeclaration
 import dev.docket.domain.declaration.toSnapshot
@@ -39,6 +40,8 @@ FROM declaration
 private const val SELECT_BY_ID = "$SELECT WHERE id = :id"
 
 private const val SELECT_BY_REQUEST_ID = "$SELECT WHERE request_id = :requestId"
+
+private const val SELECT_UNCLEAR = "$SELECT WHERE state = 'NEEDS_BROKER' ORDER BY id"
 
 private const val LOCK_BY_LRN = "$SELECT WHERE lrn = :lrn FOR UPDATE"
 
@@ -77,6 +80,10 @@ class DeclarationRows(private val jdbc: JdbcClient) {
     fun find(id: DeclarationId): Stored? = jdbc.sql(SELECT_BY_ID).param("id", id.value).stored()
 
     fun find(requestId: RequestId): Stored? = jdbc.sql(SELECT_BY_REQUEST_ID).param("requestId", requestId.text).stored()
+
+    /** The oldest first. */
+    internal fun unclear(): List<NeedsBroker> =
+        jdbc.sql(SELECT_UNCLEAR).query { row, _ -> row.readDeclaration() }.list().filterIsInstance<NeedsBroker>()
 
     /** Nobody else changes it until the transaction ends. [lrn] is a text of the office, so it can be anything. */
     internal fun lock(lrn: String): Stored? {
