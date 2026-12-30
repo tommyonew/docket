@@ -46,6 +46,15 @@ class OfficeServerTest : OfficeTest() {
     }
 
     @Test
+    fun `a body that is not UTF-8 is refused, and nothing is stored`() {
+        val body = declaration().replace("INV-7", "INV-é")
+        client.sendBytes(body.toByteArray(Charsets.ISO_8859_1)) shouldBe 400
+        client.books() shouldBe emptyList()
+        client.sendBytes(body.toByteArray(Charsets.UTF_8)) shouldBe 202
+        client.books().single().declaration.reference shouldBe "INV-é"
+    }
+
+    @Test
     fun `a second declaration with the same LRN is refused for 48 hours and accepted after that`() {
         client.send() shouldBe 202
         clock.time = START + Duration.ofHours(47)
@@ -97,6 +106,24 @@ class OfficeServerTest : OfficeTest() {
         client.notices() shouldBe listOf(
             Notice(1, "n-1", "DK000000000123", NoticeKind.ACCEPTED, mrn, "2026-12-28T03:00:10Z", emptyList()),
             Notice(2, "n-2", "DK000000000123", NoticeKind.RELEASED, mrn, "2026-12-28T03:01:00Z", emptyList()),
+        )
+    }
+
+    @Test
+    fun `a notice is written with the names of the spec`() {
+        client.send(declaration("DK000000000001"))
+        faults.course = Course(isRefused = true, fault = null)
+        client.send(declaration("DK000000000002"))
+        clock.time = START + Duration.ofMinutes(1)
+        Json.parseToJsonElement(client.get("/notices?after=0").body) shouldBe Json.parseToJsonElement(
+            """
+            [ { "seq": 1, "noticeId": "n-1", "lrn": "DK000000000001", "kind": "ACCEPTED",
+                "mrn": "26GB00000000000001", "at": "2026-12-28T03:00:10Z", "problems": [] },
+              { "seq": 2, "noticeId": "n-3", "lrn": "DK000000000002", "kind": "REFUSED",
+                "mrn": null, "at": "2026-12-28T03:00:10Z", "problems": ["The importer is not known."] },
+              { "seq": 3, "noticeId": "n-2", "lrn": "DK000000000001", "kind": "RELEASED",
+                "mrn": "26GB00000000000001", "at": "2026-12-28T03:01:00Z", "problems": [] } ]
+            """,
         )
     }
 

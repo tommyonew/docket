@@ -9,7 +9,19 @@ import org.junit.jupiter.api.Test
 
 private val LRNS = (1..2000).map { "DK" + "$it".padStart(12, '0') }
 
+private val FAULTS = listOf("LostRequest", "LostAnswer", "Slow", "Failure", "FailureAfterStoring")
+
+private fun nameOf(fault: SendFault?) = if (fault is SendFault.Slow) "Slow" else "$fault"
+
 class FaultPlanTest {
+    /** Each fault hits one in twenty, so 20,000 pairs that know nothing of each other have about 50 of each kind. */
+    private fun shouldKnowNothingOfEachOther(pairs: List<Pair<SendFault?, SendFault?>>) {
+        pairs.size shouldBeInRange 19_000..20_000
+        val counts = pairs.groupingBy { (one, other) -> nameOf(one) to nameOf(other) }.eachCount()
+        val every = FAULTS.flatMap { one -> FAULTS.map { other -> one to other } }
+        every.filter { counts.getOrDefault(it, 0) !in 20..90 } shouldBe emptyList()
+    }
+
     private fun sending(seed: Long, lrns: List<String> = LRNS) =
         FaultPlan(seed).let { plan -> lrns.associateWith { lrn -> (1..3).map { plan.ofSending(lrn, it) } } }
 
@@ -51,6 +63,18 @@ class FaultPlanTest {
             .map { it.by.toSeconds() }
         waits.forEach { it shouldBeInRange 6L..60 }
         waits.toSet().size shouldBe 55
+    }
+
+    @Test
+    fun `each fault of sending can come after each other one, as often as chance says`() {
+        val attempts = (1L..10).flatMap { seed -> sending(seed).values }
+        shouldKnowNothingOfEachOther(attempts.map { it[0] to it[1] })
+        shouldKnowNothingOfEachOther(attempts.map { it[1] to it[2] })
+    }
+
+    @Test
+    fun `the faults of one declaration say nothing about the next one`() {
+        shouldKnowNothingOfEachOther((1L..10).flatMap { seed -> sending(seed).values.map { it[0] }.zipWithNext() })
     }
 
     @Test

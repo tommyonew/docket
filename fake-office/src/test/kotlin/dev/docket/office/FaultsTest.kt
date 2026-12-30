@@ -1,6 +1,7 @@
 package dev.docket.office
 
 import io.kotest.assertions.throwables.shouldThrow
+import io.kotest.assertions.withClue
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.types.shouldBeInstanceOf
 import io.kotest.matchers.types.shouldNotBeInstanceOf
@@ -15,7 +16,11 @@ private const val KNOWN = "/declarations/DK000000000123"
 
 /** Each fault of SPEC.md 5.2, as the client sees it. */
 class FaultsTest : OfficeTest() {
-    private val impatient = Duration.ofMillis(300)
+    /** Real time. A client that gives up before the office has read the request would test nothing. */
+    private fun sendAndGiveUp() {
+        shouldThrow<HttpTimeoutException> { client.send(patience = Duration.ofSeconds(1)) }
+        withClue("requests that the office has not read") { faults.asked.count shouldBe 0 }
+    }
 
     @Test
     fun `B1 - the request is lost, so there is no answer and nothing is stored`() {
@@ -38,7 +43,7 @@ class FaultsTest : OfficeTest() {
     @Test
     fun `B3 - a slow request is stored after the client has given up and asked`() {
         faults.sending[1] = SendFault.Slow(Duration.ofSeconds(40))
-        shouldThrow<HttpTimeoutException> { client.send(patience = impatient) }
+        sendAndGiveUp()
         clock.time = START + Duration.ofSeconds(39)
         client.get(KNOWN).status shouldBe 404
         clock.time = START + Duration.ofSeconds(45)
@@ -67,7 +72,7 @@ class FaultsTest : OfficeTest() {
     @Test
     fun `B3 - a slow request that comes after its copy is not stored again`() {
         faults.sending[1] = SendFault.Slow(Duration.ofSeconds(40))
-        shouldThrow<HttpTimeoutException> { client.send(patience = impatient) }
+        sendAndGiveUp()
         clock.time = START + Duration.ofSeconds(10)
         client.send() shouldBe 202
         clock.time = START + Duration.ofSeconds(60)

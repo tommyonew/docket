@@ -67,7 +67,10 @@ internal class Client(private val office: OfficeServer) {
 
     /** The client gives up after [patience]. It is real time, and only a fault makes it pass. */
     fun send(body: String = declaration(), patience: Duration = Duration.ofSeconds(5)): Int =
-        answerTo(request("/declarations").POST(HttpRequest.BodyPublishers.ofString(body)).timeout(patience).build())
+        sendBytes(body.encodeToByteArray(), patience)
+
+    fun sendBytes(body: ByteArray, patience: Duration = Duration.ofSeconds(5)): Int =
+        answerTo(request("/declarations").POST(HttpRequest.BodyPublishers.ofByteArray(body)).timeout(patience).build())
             .status
 
     fun get(path: String): Answer = answerTo(request(path).timeout(Duration.ofSeconds(5)).build())
