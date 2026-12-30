@@ -21,7 +21,7 @@ import java.util.concurrent.CompletableFuture
 internal data class Change(val version: Int, val state: String, val actor: String, val at: Instant?)
 
 /** A clock that the test moves. Its zone is not UTC, so a day in the wrong zone shows. */
-internal class TestClock(var time: Instant) : Clock() {
+internal class TestClock(@Volatile var time: Instant) : Clock() {
     /** What happens while the store reads the time, which is after it has read the row. */
     var whenRead: () -> Unit = {}
 

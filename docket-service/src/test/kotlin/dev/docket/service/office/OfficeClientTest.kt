@@ -1,0 +1,123 @@
+package dev.docket.service.office
+
+import com.sun.net.httpserver.HttpServer
+import dev.docket.office.SendFault
+import dev.docket.service.store.NOW
+import dev.docket.service.store.TestClock
+import io.kotest.matchers.shouldBe
+import kotlinx.coroutines.runBlocking
+import org.junit.jupiter.api.AfterEach
+import org.junit.jupiter.api.Test
+import java.net.InetAddress
+import java.net.InetSocketAddress
+import java.net.ServerSocket
+import java.net.URI
+import java.time.Duration
+import kotlin.concurrent.thread
+
+private val THIS_COMPUTER: InetAddress = InetAddress.getByName("127.0.0.1")
+
+/** The client against the fake office over the network, and against servers that answer what a test wants. */
+class OfficeClientTest {
+    private val office = InventedOffice(TestClock(NOW))
+
+    @AfterEach
+    fun stop() = office.close()
+
+    private fun client(url: String = office.url, timeout: Duration = Duration.ofSeconds(5)) =
+        OfficeClient(OfficeAddress(URI(url)), timeout)
+
+    private fun send(fault: SendFault? = null, timeout: Duration = Duration.ofSeconds(5)): SendResult {
+        office.faults.ofSending = { _, _ -> fault }
+        return runBlocking { client(timeout = timeout).send(body(123)) }
+    }
+
+    private fun ask(): AskResult = runBlocking { client().ask(lrn(123)) }
+
+    @Test
+    fun `a declaration arrives as it was sent, and then the office knows it`() {
+        ask() shouldBe AskResult.NeverHeardOfIt
+        send() shouldBe SendResult.Received
+        ask() shouldBe AskResult.Found
+        office.books() shouldBe listOf(officeMessage("DK000000000123"))
+    }
+
+    @Test
+    fun `a copy that the office refuses counts as received, because the office has the first one`() {
+        send()
+        send() shouldBe SendResult.Received
+        office.books().size shouldBe 1
+    }
+
+    @Test
+    fun `a body that the office cannot read is no reason to try again`() {
+        runBlocking { client().send("{}") } shouldBe SendResult.NotReadable
+    }
+
+    @Test
+    fun `a broken connection is unclear, whether the office has stored it or not`() {
+        val broken = SendResult.Unclear("the connection broke before an answer came")
+        send(SendFault.LostRequest) shouldBe broken
+        ask() shouldBe AskResult.NeverHeardOfIt
+        send(SendFault.LostAnswer) shouldBe broken
+        ask() shouldBe AskResult.Found
+    }
+
+    @Test
+    fun `a slow office is unclear when the time is over`() {
+        send(SendFault.Slow(Duration.ofSeconds(40)), timeout = Duration.ofSeconds(1)) shouldBe
+            SendResult.Unclear("no answer within 1 s")
+        office.faults.sent shouldBe listOf("DK000000000123")
+    }
+
+    @Test
+    fun `an answer that starts and never ends is unclear too`() {
+        ServerSocket(0, 1, THIS_COMPUTER).use { server ->
+            thread(isDaemon = true) {
+                server.accept().getOutputStream().write("HTTP/1.1 202 Accepted\r\nContent-Length: 9\r\n\r\n".toByteArray())
+            }
+            val hanging = client("http://127.0.0.1:${server.localPort}", Duration.ofSeconds(1))
+            runBlocking { hanging.send(body(123)) } shouldBe SendResult.Unclear("no answer within 1 s")
+        }
+    }
+
+    @Test
+    fun `an office that is not there is unclear`() {
+        val free = ServerSocket(0, 1, THIS_COMPUTER).use { it.localPort }
+        val alone = client("http://127.0.0.1:$free")
+        runBlocking { alone.send(body(123)) } shouldBe SendResult.Unclear("the office cannot be reached")
+        runBlocking { alone.ask(lrn(123)) } shouldBe AskResult.Unclear("the office cannot be reached")
+    }
+
+    @Test
+    fun `only the answers of the spec mean something, and every other one is unclear`() {
+        val statuses = listOf(200, 202, 204, 301, 400, 401, 404, 409, 429, 500, 503)
+        val answers = statuses.associateWith { status ->
+            answering(status) { runBlocking { it.send(body(123)) to it.ask(lrn(123)) } }
+        }
+        answers.filterValues { it.first == SendResult.Received }.keys shouldBe setOf(202, 409)
+        answers.filterValues { it.first == SendResult.NotReadable }.keys shouldBe setOf(400)
+        answers.filterValues { it.second == AskResult.Found }.keys shouldBe setOf(200)
+        answers.filterValues { it.second == AskResult.NeverHeardOfIt }.keys shouldBe setOf(404)
+        answers.getValue(503) shouldBe
+            (SendResult.Unclear("the office answered 503") to AskResult.Unclear("the office answered 503"))
+    }
+
+    /** A server that gives every request the same answer. A client that follows the 301 would never come back. */
+    private fun <T> answering(status: Int, use: (OfficeClient) -> T): T {
+        val server = HttpServer.create(InetSocketAddress(THIS_COMPUTER, 0), 0)
+        server.createContext("/") { exchange ->
+            exchange.use {
+                it.requestBody.readBytes()
+                it.responseHeaders.add("Location", "/")
+                it.sendResponseHeaders(status, -1)
+            }
+        }
+        server.start()
+        return try {
+            use(client("http://127.0.0.1:${server.address.port}"))
+        } finally {
+            server.stop(0)
+        }
+    }
+}
