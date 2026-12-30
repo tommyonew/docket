@@ -25,6 +25,8 @@ dependencies {
     testImplementation(libs.postgresql)
     testImplementation(libs.protobuf.java.util)
     testImplementation(libs.testcontainers.postgresql)
+    // The tests file with the fake office over the network. Main code never sees it.
+    testImplementation(project(":fake-office"))
 }
 
 springBoot {

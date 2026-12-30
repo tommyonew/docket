@@ -1,5 +1,6 @@
 package dev.docket.service.grpc
 
+import dev.docket.service.describe
 import io.grpc.StatusException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext

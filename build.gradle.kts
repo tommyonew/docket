@@ -32,6 +32,8 @@ subprojects {
     tasks.withType<Test>().configureEach {
         useJUnitPlatform()
         maxHeapSize = "512m"
+        // A test that never ends would keep the whole run, and everybody who waits for it. So it fails after a minute.
+        systemProperty("junit.jupiter.execution.timeout.testable.method.default", "60 s")
     }
 }
 

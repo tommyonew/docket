@@ -9,3 +9,10 @@ spring:
     hikari.maximum-pool-size: 6
 docket:
   tariff-folder: tariff
+  office:
+    url: http://127.0.0.1:9191 # the start fails when it is on another computer
+    timeout: 5s
+  filing:
+    tick: 1s
+    at-once: 4
+    lease: 30s # longer than two calls to the office
