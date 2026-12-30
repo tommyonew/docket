@@ -1,0 +1,15 @@
+X5: a measure without a rule is ignored, so the program guesses.
+
+diff --git a/docket-domain/src/main/kotlin/dev/docket/domain/duty/Assess.kt b/docket-domain/src/main/kotlin/dev/docket/domain/duty/Assess.kt
+index fd6e1ad..c875dd3 100644
+--- a/docket-domain/src/main/kotlin/dev/docket/domain/duty/Assess.kt
++++ b/docket-domain/src/main/kotlin/dev/docket/domain/duty/Assess.kt
+@@ -80,7 +80,7 @@ private fun Measure.reasons(line: Int, documents: Set<DocumentCode>): List<Reaso
+         groups.filter { group -> group.accepted.none { it in documents } }
+             .map { Reason.DocumentMissing(line, info.description, it.accepted) }
+ 
+-    is Measure.Unknown -> listOf(Reason.UnknownMeasure(line, info.typeId, info.description))
++    is Measure.Unknown -> emptyList()
+ 
+     is Measure.Vat, is Measure.Relief -> emptyList()
+ }

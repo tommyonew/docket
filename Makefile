@@ -2,7 +2,7 @@
 JAVA_HOME ?= $(shell brew --prefix openjdk@17)/libexec/openjdk.jdk/Contents/Home
 export JAVA_HOME
 
-.PHONY: test verify run office explain record no-other-test-run
+.PHONY: test verify proof sabotage run office explain record no-other-test-run
 
 # Every gate that needs no Docker.
 test:
@@ -14,6 +14,18 @@ verify: no-other-test-run
 	DOCKER_HOST="$${DOCKER_HOST:-$$(docker context inspect --format '{{.Endpoints.docker.Host}}')}" \
 	TESTCONTAINERS_DOCKER_SOCKET_OVERRIDE=/var/run/docker.sock \
 	./gradlew ktlintCheck test integrationTest koverVerify
+
+# Many declarations through all faults of the office, and an audit after each round. About 15 seconds for each seed.
+SEEDS = 20
+proof: no-other-test-run
+	@DOCKER_HOST="$${DOCKER_HOST:-$$(docker context inspect --format '{{.Endpoints.docker.Host}}')}" \
+	TESTCONTAINERS_DOCKER_SOCKET_OVERRIDE=/var/run/docker.sock \
+	./gradlew :docket-service:proof -Pproof.seeds='$(SEEDS)' -Pproof.commit="$$(git describe --always --dirty)"
+	@cat build/proof.md
+
+# Takes away one protection after the other, in a copy of the last commit. Each time the proof must turn red.
+sabotage: no-other-test-run
+	@tools/sabotage.sh
 
 # The service on 127.0.0.1:9090, until Ctrl-C. The README says how to start the database that it needs.
 run:

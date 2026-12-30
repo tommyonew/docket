@@ -59,8 +59,25 @@ tasks.register<Test>("integrationTest") {
     shouldRunAfter(tasks.test)
 }
 
+// Long runs with all faults of the office, and an audit after each. `make proof` runs them, and no gate does.
+tasks.register<Test>("proof") {
+    group = "verification"
+    description = "Files invented declarations through all faults. Easier to call as make proof."
+    testClassesDirs = sourceSets.test.get().output.classesDirs
+    classpath = sourceSets.test.get().runtimeClasspath
+    filter { includeTestsMatching("*Proof") }
+    systemProperty("docket.root", rootDir.path)
+    listOf("seeds", "commit").forEach { name ->
+        providers.gradleProperty("proof.$name").orNull?.let { systemProperty("docket.proof.$name", it) }
+    }
+    outputs.upToDateWhen { false }
+}
+
 tasks.test {
-    filter { excludeTestsMatching("*IT") }
+    filter {
+        excludeTestsMatching("*IT")
+        excludeTestsMatching("*Proof")
+    }
     // Some tests read the saved tariff files, or run make and the script, so a change there runs them again.
     systemProperty("docket.root", rootDir.path)
     inputs.files(fileTree(rootDir) { include("tariff/**", "tools/**", "Makefile") })

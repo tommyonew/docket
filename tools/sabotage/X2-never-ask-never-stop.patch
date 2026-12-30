@@ -1,0 +1,19 @@
+X2: the worker always sends again, without asking and without the limit of 24 hours.
+
+diff --git a/docket-domain/src/main/kotlin/dev/docket/domain/filing/NextStep.kt b/docket-domain/src/main/kotlin/dev/docket/domain/filing/NextStep.kt
+index c28e68d..8902b8a 100644
+--- a/docket-domain/src/main/kotlin/dev/docket/domain/filing/NextStep.kt
++++ b/docket-domain/src/main/kotlin/dev/docket/domain/filing/NextStep.kt
+@@ -28,11 +28,7 @@ public enum class NextStep { SEND, ASK_FIRST, GIVE_TO_PERSON }
+ 
+ /** An order that was sent before may have arrived, although no answer came back. So the office is asked first. */
+ public fun nextStep(order: SendOrder, officeSays: OfficeSays, now: Instant): NextStep {
+-    val firstSentAt = order.firstSentAt ?: return NextStep.SEND
+-    return when (officeSays) {
+-        OfficeSays.NOT_ASKED_YET -> NextStep.ASK_FIRST
+-        OfficeSays.NEVER_HEARD_OF_IT -> if (now < firstSentAt + TOO_OLD) NextStep.SEND else NextStep.GIVE_TO_PERSON
+-    }
++    return NextStep.SEND
+ }
+ 
+ /** 1, 2, 4, 8 and so on up to 60 seconds. [attempts] counts the one that has just failed too. */

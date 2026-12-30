@@ -1,0 +1,22 @@
+X3: the send order is stored after the commit of the filing. A stop in between forgets it.
+
+diff --git a/docket-service/src/main/kotlin/dev/docket/service/store/DeclarationStore.kt b/docket-service/src/main/kotlin/dev/docket/service/store/DeclarationStore.kt
+index ac281a7..ce9172a 100644
+--- a/docket-service/src/main/kotlin/dev/docket/service/store/DeclarationStore.kt
++++ b/docket-service/src/main/kotlin/dev/docket/service/store/DeclarationStore.kt
+@@ -90,6 +90,7 @@ class DeclarationStore(
+                 is Sent -> filedBefore(declaration, confirmedTotal)
+             }
+         }
++        if (result is FileResult.Filed) sendOrders.insert(result.filing, clock.now())
+         if (result is FileResult.Filed) logState(result.filing)
+         return result
+     }
+@@ -102,7 +103,6 @@ class DeclarationStore(
+         if (assessment.total != confirmedTotal) return FileResult.OtherTotal(assessment.total)
+         val filing = ready.file(now)
+         if (!declarations.update(seen, filing, by, now)) return FileResult.ChangedMeanwhile
+-        sendOrders.insert(filing, now)
+         return FileResult.Filed(filing)
+     }
+ 
