@@ -126,13 +126,20 @@ class OfficeClientTest {
             (SendResult.Unclear("the office answered 503") to AskResult.Unclear("the office answered 503"))
     }
 
-    /** A server that gives every request the same answer. A client that follows the 301 would never come back. */
-    private fun <T> answering(status: Int, use: (OfficeClient) -> T): T {
+    @Test
+    fun `a redirect is not followed, because nobody has checked the address in it`() {
+        val answer = answering(307, location = "${office.url}/declarations") { runBlocking { it.send(body(123)) } }
+        answer shouldBe SendResult.Unclear("the office answered 307")
+        office.faults.sent shouldBe emptyList()
+    }
+
+    /** A server that gives every request the same answer. */
+    private fun <T> answering(status: Int, location: String = "/", use: (OfficeClient) -> T): T {
         val server = HttpServer.create(InetSocketAddress(THIS_COMPUTER, 0), 0)
         server.createContext("/") { exchange ->
             exchange.use {
                 bodies += it.requestBody.readBytes().decodeToString()
-                it.responseHeaders.add("Location", "/")
+                it.responseHeaders.add("Location", location)
                 it.sendResponseHeaders(status, -1)
             }
         }

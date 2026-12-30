@@ -1,5 +1,6 @@
 package dev.docket.service.work
 
+import com.sun.net.httpserver.HttpServer
 import dev.docket.domain.declaration.Lrn
 import dev.docket.office.SendFault
 import dev.docket.service.office.InventedOffice
@@ -17,11 +18,15 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Test
+import java.net.InetAddress
+import java.net.InetSocketAddress
 import java.net.URI
 import java.time.Duration
 import java.time.Instant
 import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.CountDownLatch
+import java.util.concurrent.CyclicBarrier
+import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 
 private val PATIENT: Duration = Duration.ofSeconds(5)
@@ -36,7 +41,9 @@ class FilingWorkerIT : SendOrderIT() {
 
     private fun client(timeout: Duration = PATIENT) = OfficeClient(OfficeAddress(URI(office.url)), timeout)
 
-    private fun worker(timeout: Duration = PATIENT) = FilingWorker(orders, client(timeout), clock, atOnce = 4)
+    private fun worker(timeout: Duration = PATIENT) = worker(client(timeout))
+
+    private fun worker(client: OfficeClient) = FilingWorker(orders, client, clock, atOnce = 4)
 
     private fun work(timeout: Duration = PATIENT) = runBlocking { worker(timeout).sendDue() }
 
@@ -211,6 +218,31 @@ class FilingWorkerIT : SendOrderIT() {
         val filed = (1..10).map { filed("r-$it").text }
         runBlocking { repeat(2) { launch(Dispatchers.Default) { worker().sendDue() } } }
         office.faults.sent shouldContainExactlyInAnyOrder filed
+        statuses() shouldBe filed.map { "RECEIVED" }
+    }
+
+    @Test
+    fun `four orders are sent side by side, and none waits for the answer to another`() {
+        val filed = (1..4).map { filed("r-$it") }
+        val allFour = CyclicBarrier(4)
+        val threads = Executors.newFixedThreadPool(4)
+        val server = HttpServer.create(InetSocketAddress(InetAddress.getByName("127.0.0.1"), 0), 0)
+        server.executor = threads
+        // It answers only when all four are there. Otherwise each connection breaks, and no order is received.
+        server.createContext("/") { exchange ->
+            exchange.use {
+                allFour.await(4, TimeUnit.SECONDS)
+                it.sendResponseHeaders(202, -1)
+            }
+        }
+        server.start()
+        try {
+            val client = OfficeClient(OfficeAddress(URI("http://127.0.0.1:${server.address.port}")), PATIENT)
+            runBlocking { worker(client).sendDue() }
+        } finally {
+            server.stop(0)
+            threads.shutdownNow()
+        }
         statuses() shouldBe filed.map { "RECEIVED" }
     }
 
