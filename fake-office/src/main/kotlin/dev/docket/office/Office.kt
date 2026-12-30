@@ -45,13 +45,16 @@ internal class Office(private val clock: Clock, private val faults: Faults, priv
     fun faultOfNextAttempt(lrn: String): SendFault? {
         val attempt = (attempts[lrn] ?: 0) + 1
         attempts[lrn] = attempt
-        return faults.ofSending(lrn, attempt)
+        return faults.ofSending(lrn, attempt)?.also { watcher.sees(lrn, it.incident()) }
     }
 
     /** False when the office stored this LRN less than 48 hours ago. Then it stores nothing. */
     fun store(filing: Filing): Boolean {
         val last = lastOf(filing.lrn)
-        if (last != null && time < last.at + SAME_LRN_REFUSED) return false
+        if (last != null && time < last.at + SAME_LRN_REFUSED) {
+            watcher.sees(filing.lrn, Incident.COPY_REFUSED)
+            return false
+        }
         stored += Stored(time, filing)
         planNotices(filing.lrn, mrn(stored.size))
         return true
@@ -69,6 +72,7 @@ internal class Office(private val clock: Clock, private val faults: Faults, priv
 
     private fun planNotices(lrn: String, mrn: String) {
         val course = faults.courseOf(lrn, copy = stored.count { it.filing.lrn == lrn })
+        course.incident()?.let { watcher.sees(lrn, it) }
         // The same event has one notice, also when it is sent twice.
         val notices = mutableMapOf<Event, Notice>()
         course.sendings().forEach { sending ->

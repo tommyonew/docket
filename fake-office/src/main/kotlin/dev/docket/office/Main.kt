@@ -8,7 +8,7 @@ fun main(args: Array<String>) {
     val configuration = OfficeConfiguration.from(args.toList())
         ?: stop("The office needs a seed and a port. Example: make office SEED=7 PORT=9191")
     val office = try {
-        configuration.startOffice()
+        configuration.startOffice { lrn, incident -> println("$lrn: ${incident.text}") }
     } catch (e: BindException) {
         // Not only a port in use: the system also keeps some ports for itself.
         stop("Port ${configuration.port} cannot be used: ${e.message}. Another one: make office PORT=9192")

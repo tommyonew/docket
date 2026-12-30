@@ -5,6 +5,7 @@ import io.kotest.matchers.ints.shouldBeGreaterThan
 import io.kotest.matchers.shouldBe
 import org.junit.jupiter.api.Test
 import java.net.BindException
+import java.util.concurrent.CopyOnWriteArrayList
 
 class OfficeConfigurationTest {
     @Test
@@ -14,7 +15,10 @@ class OfficeConfigurationTest {
         configuration?.port shouldBe 9191
     }
 
-    private fun start(vararg args: String) = checkNotNull(OfficeConfiguration.from(args.toList())).startOffice()
+    private val told = CopyOnWriteArrayList<String>()
+
+    private fun start(vararg args: String) = checkNotNull(OfficeConfiguration.from(args.toList()))
+        .startOffice { lrn, incident -> told += "$lrn: ${incident.text}" }
 
     @Test
     fun `the office that starts takes the port that was asked for`() {
@@ -24,12 +28,13 @@ class OfficeConfigurationTest {
     }
 
     @Test
-    fun `the office that starts has the faults of the seed`() {
+    fun `the office that starts has the faults of the seed, and tells them`() {
         val failing = (1..200).map { "DK" + "$it".padStart(12, '0') }
             .filter { FaultPlan(7).ofSending(it, attempt = 1) == SendFault.Failure }
         failing.size shouldBeGreaterThan 3
         start("7", "0").use { office ->
             failing.map { Client(office).send(declaration(it)) } shouldBe failing.map { 500 }
+            told shouldBe failing.map { "$it: B4, the answer is 500 and nothing is stored" }
         }
     }
 

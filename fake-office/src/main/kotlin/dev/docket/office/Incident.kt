@@ -17,3 +17,19 @@ enum class Incident(val text: String) {
 fun interface Watcher {
     fun sees(lrn: String, incident: Incident)
 }
+
+internal fun SendFault.incident(): Incident = when (this) {
+    SendFault.LostRequest -> Incident.REQUEST_LOST
+    SendFault.LostAnswer -> Incident.ANSWER_LOST
+    is SendFault.Slow -> Incident.SLOW
+    SendFault.Failure -> Incident.FAILURE
+    SendFault.FailureAfterStoring -> Incident.FAILURE_AFTER_STORING
+}
+
+/** Null when nothing goes wrong. A refused declaration has one notice, so its order cannot be wrong. */
+internal fun Course.incident(): Incident? = when (fault) {
+    null -> null
+    NoticeFault.TWICE -> Incident.NOTICE_TWICE
+    NoticeFault.RELEASED_FIRST -> Incident.RELEASED_FIRST.takeUnless { isRefused }
+    NoticeFault.LATE -> Incident.NOTICE_LATE
+}
