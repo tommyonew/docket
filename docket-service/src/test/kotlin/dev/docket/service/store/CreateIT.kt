@@ -51,7 +51,7 @@ class CreateIT : StoreIT() {
     @Test
     fun `the same request twice gives one declaration`() {
         created()
-        store.create(RequestId("r-1"), INVOICE, Actor("Kim Sample")) shouldBe
+        store.create(RequestId("r-1"), INVOICE, Person("Kim Sample")) shouldBe
             CreateResult.CreatedBefore(newDraft(first, INVOICE))
         count("declaration") shouldBe 1
         count("history") shouldBe 1

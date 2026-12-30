@@ -20,7 +20,7 @@ class FileIT : StoreIT() {
     fun `filing writes the declaration, the send order and the history together`() {
         val id = ready()
         clock.time = NOW.plusSeconds(60)
-        val filing = store.file(id, TOTAL, Actor("Kim Sample")).shouldBeInstanceOf<FileResult.Filed>().filing
+        val filing = store.file(id, TOTAL, Person("Kim Sample")).shouldBeInstanceOf<FileResult.Filed>().filing
         filing.filedAt shouldBe NOW.plusSeconds(60)
         store.find(id) shouldBe filing
         history(id).last() shouldBe Change(4, "FILING", "Kim Sample", NOW.plusSeconds(60))

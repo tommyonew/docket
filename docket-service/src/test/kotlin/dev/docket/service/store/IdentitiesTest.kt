@@ -15,9 +15,9 @@ class IdentitiesTest {
 
     @Test
     fun `the history needs a name with 1 to 64 characters, not only blanks`() {
-        shouldNotThrowAny { Actor("x".repeat(64)) }
+        shouldNotThrowAny { Person("x".repeat(64)) }
         listOf("", " ", "x".repeat(65), "Alex\u0000", "Alex \uD83D").forEach { name ->
-            shouldThrow<IllegalArgumentException> { Actor(name) }
+            shouldThrow<IllegalArgumentException> { Person(name) }
         }
     }
 }
