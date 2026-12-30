@@ -7,9 +7,9 @@ private val PORTS = 0..65_535
 /** What the office is started with when it runs alone. */
 class OfficeConfiguration private constructor(val seed: Long, val port: Int) {
     /** The only place of this program that reads the clock of the system. */
-    val clock: Clock = Clock.systemUTC()
+    private val clock: Clock = Clock.systemUTC()
 
-    fun startOffice(): OfficeServer = TODO()
+    fun startOffice(): OfficeServer = OfficeServer(port, clock, FaultPlan(seed))
 
     companion object {
         /** Null unless [args] are a seed and a port. */

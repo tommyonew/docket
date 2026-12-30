@@ -78,7 +78,10 @@ class OfficeServer(port: Int, clock: Clock, faults: Faults) : AutoCloseable {
     }
 
     private fun filingIn(exchange: HttpExchange): Filing? = try {
-        Json.decodeFromString<Filing>(exchange.requestBody.use { it.readBytes() }.decodeToString())
+        val body = exchange.requestBody.use { it.readBytes() }
+        Json.decodeFromString<Filing>(body.decodeToString(throwOnInvalidSequence = true))
+    } catch (_: CharacterCodingException) {
+        null
     } catch (_: SerializationException) {
         null
     }

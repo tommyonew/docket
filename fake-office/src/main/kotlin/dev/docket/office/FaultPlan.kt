@@ -1,5 +1,7 @@
 package dev.docket.office
 
+import java.nio.ByteBuffer
+import java.security.MessageDigest
 import java.time.Duration
 import kotlin.random.Random
 
@@ -27,6 +29,13 @@ class FaultPlan(private val seed: Long) : Faults {
         return Course(isRefused = random.nextInt(20) == 0, fault = NoticeFault.entries.getOrNull(random.nextInt(10)))
     }
 
-    /** Every question has random numbers of its own. With one row for all, the order of the requests would matter. */
-    private fun randomFor(question: String, lrn: String, count: Int) = Random("$seed $question $lrn $count".hashCode())
+    /**
+     * Every question has random numbers of its own. With one row for all, the order of the requests would matter.
+     * With `hashCode`, two attempts would have almost the same number, and some faults would never follow each other.
+     */
+    private fun randomFor(question: String, lrn: String, count: Int): Random {
+        val text = "$seed $question $lrn $count"
+        val digest = MessageDigest.getInstance("SHA-256").digest(text.encodeToByteArray())
+        return Random(ByteBuffer.wrap(digest).getLong())
+    }
 }
