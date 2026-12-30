@@ -52,7 +52,7 @@ class OfficeServer(port: Int, clock: Clock, faults: Faults) : AutoCloseable {
 
     private fun receive(exchange: HttpExchange) {
         val filing = filingIn(exchange) ?: return exchange.answer(400)
-        when (val fault = office.faultOfNext(filing.lrn)) {
+        when (val fault = office.faultOfNextAttempt(filing.lrn)) {
             null -> exchange.answer(if (office.store(filing)) 202 else 409)
 
             // Closed without an answer, the client sees a broken connection.

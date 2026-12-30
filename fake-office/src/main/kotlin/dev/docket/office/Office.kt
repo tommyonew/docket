@@ -42,7 +42,11 @@ internal class Office(private val clock: Clock, private val faults: Faults) {
     }
 
     /** What goes wrong with this request. Each call counts as one more attempt. */
-    fun faultOfNext(lrn: String): SendFault? = faults.ofSending(lrn, attempts.merge(lrn, 1, Int::plus) ?: 1)
+    fun faultOfNextAttempt(lrn: String): SendFault? {
+        val attempt = (attempts[lrn] ?: 0) + 1
+        attempts[lrn] = attempt
+        return faults.ofSending(lrn, attempt)
+    }
 
     /** False when the office stored this LRN less than 48 hours ago. Then it stores nothing. */
     fun store(filing: Filing): Boolean {
