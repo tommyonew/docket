@@ -11,7 +11,8 @@ class DemoIT {
     @Test
     fun `the story of the demo ends with a release and one entry in the books`() {
         val told = CopyOnWriteArrayList<String>()
-        val end = runBlocking { playDemo("demo_test") { told += it } }
+        // Without settings for the log, because they would stay for every test after this one.
+        val end = runBlocking { playDemo("demo_test", settings = emptyList()) { told += it } }
         end.released.mrn shouldBe "26GB00000000000001"
         val text = told.joinToString("\n")
         text shouldContain "line 1: Import control of fluorinated greenhouse gases"
