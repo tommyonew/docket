@@ -1,35 +1,81 @@
 # Docket
 
-Docket is going to be a small customs filing service in Kotlin and Spring Boot. The plan: it takes an invoice, works out UK import duty and VAT, files a declaration with a fake customs office, and follows it until the goods are released.
+Docket is a small customs filing service in Kotlin and Spring Boot. It takes an invoice, works out UK import duty and VAT, files a declaration with a fake customs office, and follows it until the goods are released.
 
-**This is in progress.** The part that works out duty and VAT is done, and you can try it on the command line. There is also a gRPC service that stores declarations, works out the amounts, files them with a fake customs office and follows them until the goods are released. The proof that this holds in long runs with many faults is still to come.
+The hard part is the way between the two: requests and answers get lost, and nobody knows then whether the declaration arrived. Docket files each one exactly once in the books of the office, or it gives the case to a person.
 
-**Docket will never file anything with a real authority.** The customs office is a fake one, made for this project. Invoices, companies and people are invented.
+**Docket never files anything with a real authority.** The customs office is a fake one, made for this project. Invoices, companies and people are invented.
 
-## What works today
+## The demo
 
-- **Explaining an amount.** `make explain` works out the duty and the VAT on one line of goods and gives the reason for each amount. It uses saved files of the real UK tariff for six commodity codes.
-- **Saying when a person must decide.** When a document is missing, a duty goes by weight, or a measure has no rule here, there is no amount. The answer says what a person must decide first.
+With a running Docker:
+
+```bash
+git clone https://github.com/tommyonew/docket.git
+cd docket
+make demo
+```
+
+It needs Java 17. On a Mac the Makefile finds the one from Homebrew (`brew install openjdk@17`). Elsewhere, set `JAVA_HOME` first. The first run fetches the libraries and the image of PostgreSQL, so it takes a few minutes. After that it takes about ten seconds.
+
+The demo files one declaration. An invoice with two lines comes in, one of them needs more documents, a person names them, and the service explains every amount. Then the office stores the declaration and loses its answer:
+
+```text
+5. The person confirms the total and files. The office stores the declaration, but its answer gets lost.
+      service | declaration 1 is now FILING
+      office  | DK000000000001: B2, the answer is lost
+      service | send order DK000000000001 is tried again in 1 s: the connection broke before an answer came
+6. The service does not know whether it arrived. So it asks first, and the office has it.
+      service | send order DK000000000001 is now RECEIVED
+7. The clock of the office goes on by two minutes, and its notices come.
+      service | declaration 1 is now ACCEPTED because of notice n-1
+      service | declaration 1 is now RELEASED because of notice n-2
+8. The goods are released, with the MRN 26GB00000000000001.
+   The books of the office have exactly one entry, although the first answer never came.
+```
+
+## What it promises
+
+| Promise | How | What checks it |
+| --- | --- | --- |
+| Nothing is filed twice. | A declaration has one reference number, made from its own id. After an unclear answer the service asks the office before it sends again. When a day has passed, it does not send again at all. | `make proof`, and tests of the limits in time |
+| Nothing that was filed is forgotten. | The filing and the order to send it are stored in one transaction, before the caller gets an answer. | `make proof` |
+| A declaration cannot make an illegal move. | Each state is a Kotlin type of its own and has only its own moves. The tables refuse a row that does not fit its state. | A test that runs the compiler on wrong code, and tests with PostgreSQL |
+| Every amount can be explained. | The duty rules return their steps, not only a number. | Tests with real tariff files check the rules, and `make proof` checks that the steps lead to the amounts |
+| The program does not guess. | A tariff measure without a rule always leads to a person. | Tests with real tariff files |
+
+`make proof` files 200 invented declarations a round, through lost requests, lost answers, wrong error codes, slow requests, and notices that come twice, late or in the wrong order. In every third round the service stands still for three days. Then an audit compares three things: what the caller heard, the tables, and the books of the office. [The saved run](docs/results/proof.md) has the numbers.
+
+`make sabotage` checks the proof itself. It takes away one protection after the other in a copy, and each time a check must turn red.
+
+There is one gap that no client can close: when the computer sleeps for days at the moment between reading the clock and sending, the office can get a declaration twice.
+
+[docs/decisions.md](docs/decisions.md) has three choices and what they cost.
+
+## What it does
+
+- **Duty and VAT with a reason for each amount.** It uses saved files of the real UK tariff for six commodity codes. When a document is missing, a duty goes by weight, or a measure has no rule here, there is no amount, and the answer says what a person must decide first.
 - **A gRPC service for a whole invoice.** A caller creates a declaration, approves a code for each line, sees the total and files. The caller sends the total that the person saw, and with another total nothing is filed. A missing number is an error and never 0. The code splits transport and other costs over the lines without losing a penny.
-- **The states of a declaration.** From draft to released, each state has only its own moves, so code that files a draft or accepts twice does not compile. A test runs the compiler on files with wrong moves.
-- **Storing a declaration in PostgreSQL.** The same request twice gives one declaration. When two people change the same declaration, one of them gets nothing stored. Filing writes the new state, the order to send it and the history in one transaction, or nothing at all. The tables refuse a row that does not fit its state, whoever writes it.
-- **A fake customs office that goes wrong.** `make office` starts it. It loses requests and answers, stores a declaration although it said 500, and sends notices twice, late or in the wrong order. The faults come from a seed, so the same declarations meet the same faults again.
-- **Filing once.** The service brings each filed declaration to the office, through all of these faults and through a crash at any point. After an unclear answer it asks the office before it sends again. When a day has passed and the office has never heard of a declaration, a person must decide.
-- **Following the office.** The service reads the notices of the office, stores them first and applies them later, so a crash loses none. Notices that come twice, late or in the wrong order lead to the same end. One that does not fit changes nothing and goes to a person.
+- **Storing in PostgreSQL.** The same request twice gives one declaration. When two people change the same declaration, one of them gets nothing stored.
+- **Following the office.** The service reads the notices of the office, stores them first and applies them later, so a crash loses none. One that does not fit changes nothing and goes to a person.
 - **One list for a person.** `ListForPerson` has what the service cannot settle alone: declarations that need a broker, filed ones that it does not send again, and notices that do not fit. When the office is away or sends something that is no list of notices, only the log says so. A release waits for its acceptance, and nothing shows when that never comes.
+- **A fake customs office that goes wrong.** `make office` starts it alone. The faults come from a seed, so the same declarations meet the same faults again, and it prints which fault hit which declaration.
 
-## Still to come
+## What is left out
 
-- a proof with many declarations and all faults at once
-- a demo that runs from the invoice to the release of the goods
+- No connection to a real authority, and none is planned.
+- No sign-in. The service listens on this computer only.
+- No duty by weight, no lower rates for goods with a proof of origin, and no other currency than pounds.
+- No correction and no cancelling of a declaration that was filed.
+- No goods outside the six commodity codes whose tariff files are saved here.
 
 [PROGRESS.md](PROGRESS.md) says where the work stands, and has the decisions behind it.
 
-## Try it
+## Try it by hand
 
 ### One line of goods
 
-On a Mac this needs Java 17 from Homebrew (`brew install openjdk@17`), but no Docker. Aluminium tubes from the US, worth £8,000:
+This needs Java 17, but no Docker. Aluminium tubes from the US, worth £8,000:
 
 ```bash
 make explain CODE=7612100000 ORIGIN=US VALUE=8000 DOCS=Y053,Y956,Y976
@@ -94,6 +140,8 @@ About a second later the log of the service says `send order DK000000000001 is n
 `make test` runs every check that needs no Docker. It uses `jq`, which comes with macOS. The first run needs the network, because Gradle fetches itself and the libraries.
 
 `make verify` adds the tests with a real PostgreSQL. It needs a running Docker, for example [Colima](https://github.com/abiosoft/colima), and starts and removes its own container. Docker fetches the image of PostgreSQL once. When other containers are running, it stops and names them, because two test runs may not fit into the memory. If they only stand by, use `make verify BESIDE=yes`.
+
+`make proof` and `make sabotage` need Docker too. A round takes about 15 seconds, and `make proof SEEDS=3` runs three of them instead of 20. `make sabotage` takes about five minutes.
 
 `make record CODE=7612100000` asks the public tariff service for one code, so it always needs the network. It saves the answer in `tariff/` only when the service made that answer today, in UTC. The service often sends an older page from its cache. Then the command says so and saves nothing, and you can try again later.
 

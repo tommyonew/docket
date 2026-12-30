@@ -14,8 +14,8 @@ private const val AFTER = "after="
 private const val NO_BODY = -1L
 
 /** The fake customs office. It listens on this computer only. With [port] 0 it takes any free one. */
-class OfficeServer(port: Int, clock: Clock, faults: Faults) : AutoCloseable {
-    private val office = Office(clock, faults)
+class OfficeServer(port: Int, clock: Clock, faults: Faults, watcher: Watcher = Watcher { _, _ -> }) : AutoCloseable {
+    private val office = Office(clock, faults, watcher)
     private val server = HttpServer.create(InetSocketAddress(InetAddress.getByName(THIS_COMPUTER), port), 0)
     val address: InetSocketAddress get() = server.address
 

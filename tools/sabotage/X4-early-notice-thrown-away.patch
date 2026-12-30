@@ -1,0 +1,16 @@
+X4: a notice that is too early is thrown away and does not wait for the one before it.
+
+diff --git a/docket-service/src/main/kotlin/dev/docket/service/store/NoticeStore.kt b/docket-service/src/main/kotlin/dev/docket/service/store/NoticeStore.kt
+index e277b18..03284fb 100644
+--- a/docket-service/src/main/kotlin/dev/docket/service/store/NoticeStore.kt
++++ b/docket-service/src/main/kotlin/dev/docket/service/store/NoticeStore.kt
+@@ -105,7 +105,8 @@ class NoticeStore(
+         is ApplyResult.Moved -> notices.finish(id, NoticeStatus.APPLIED, why = null)
+         ApplyResult.Repeated -> notices.finish(id, NoticeStatus.REPEATED, why = null)
+         is ApplyResult.Conflict -> notices.finish(id, NoticeStatus.CONFLICT, result.why)
+-        ApplyResult.TooEarly, ApplyResult.DoneBefore -> Unit
++        ApplyResult.TooEarly -> notices.finish(id, NoticeStatus.REPEATED, why = null)
++        ApplyResult.DoneBefore -> Unit
+     }
+ 
+     private fun logChanges(id: NoticeId, applied: Applied) {

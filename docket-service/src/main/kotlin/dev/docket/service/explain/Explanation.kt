@@ -93,4 +93,4 @@ internal fun Reason.inEnglish(): String = when (this) {
     is Reason.UnknownMeasure -> "$description (type $typeId) counts for these goods, and there is no rule for it."
 }
 
-private fun Pence.inPounds(): String = "£%,d.%02d".format(Locale.UK, value / 100, value % 100)
+internal fun Pence.inPounds(): String = "£%,d.%02d".format(Locale.UK, value / 100, value % 100)

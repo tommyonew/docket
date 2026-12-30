@@ -2,18 +2,36 @@
 JAVA_HOME ?= $(shell brew --prefix openjdk@17)/libexec/openjdk.jdk/Contents/Home
 export JAVA_HOME
 
-.PHONY: test verify run office explain record no-other-test-run
+.PHONY: demo test verify proof sabotage run office explain record no-other-test-run
+
+# Docker does not tell Testcontainers where it is, and with Colima the socket has another place inside its machine.
+WITH_DOCKER = DOCKER_HOST="$${DOCKER_HOST:-$$(docker context inspect --format '{{.Endpoints.docker.Host}}')}" \
+	TESTCONTAINERS_DOCKER_SOCKET_OVERRIDE=/var/run/docker.sock
+
+# One story in the terminal: an invoice, a missing document, a lost answer, and the release of the goods.
+demo:
+	@$(WITH_DOCKER) ./gradlew --quiet :docket-service:demo
 
 # Every gate that needs no Docker.
 test:
 	./gradlew ktlintCheck test koverVerify
 
-# The gate of a slice: everything, also the tests with a real PostgreSQL. Testcontainers does not read the context of
-# Docker by itself, and with Colima the socket has another place inside its machine.
+# The gate of a slice: everything, also the tests with a real PostgreSQL.
 verify: no-other-test-run
-	DOCKER_HOST="$${DOCKER_HOST:-$$(docker context inspect --format '{{.Endpoints.docker.Host}}')}" \
-	TESTCONTAINERS_DOCKER_SOCKET_OVERRIDE=/var/run/docker.sock \
-	./gradlew ktlintCheck test integrationTest koverVerify
+	$(WITH_DOCKER) ./gradlew ktlintCheck test integrationTest koverVerify
+
+# Many declarations through all faults of the office, and an audit after each round. About 15 seconds for each seed.
+# A red run shows its report too, because the findings are in it.
+SEEDS = 20
+proof: no-other-test-run
+	@[ '$(SEEDS)' -ge 3 ] || { echo "SEEDS must be 3 or more. Only every third round stops the service." >&2; exit 1; }
+	@rm -f build/proof.md
+	@$(WITH_DOCKER) ./gradlew :docket-service:proof -Pproof.seeds='$(SEEDS)' \
+		-Pproof.commit="$$(git describe --always --dirty)"; code=$$?; cat build/proof.md; exit $$code
+
+# Takes away one protection after the other, in a copy of the last commit. Each time the proof must turn red.
+sabotage: no-other-test-run
+	@tools/sabotage.sh
 
 # The service on 127.0.0.1:9090, until Ctrl-C. The README says how to start the database that it needs.
 run:

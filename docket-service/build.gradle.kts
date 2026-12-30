@@ -46,6 +46,16 @@ tasks.register<JavaExec>("explain") {
     defaultCharacterEncoding = "UTF-8"
 }
 
+// One story from the invoice to the release. It is made of the parts of the tests: their database and their office.
+tasks.register<JavaExec>("demo") {
+    group = "application"
+    description = "Files one declaration, and the office loses its answer. Easier to call as make demo."
+    classpath = sourceSets.test.get().runtimeClasspath
+    mainClass = "dev.docket.service.demo.DemoKt"
+    systemProperty("docket.root", rootDir.path)
+    defaultCharacterEncoding = "UTF-8"
+}
+
 // The tests with a real PostgreSQL. They need Docker, so `make verify` runs them and `make test` does not.
 tasks.register<Test>("integrationTest") {
     group = "verification"
@@ -59,8 +69,25 @@ tasks.register<Test>("integrationTest") {
     shouldRunAfter(tasks.test)
 }
 
+// Long runs with all faults of the office, and an audit after each. `make proof` runs them, and no gate does.
+tasks.register<Test>("proof") {
+    group = "verification"
+    description = "Files invented declarations through all faults. Easier to call as make proof."
+    testClassesDirs = sourceSets.test.get().output.classesDirs
+    classpath = sourceSets.test.get().runtimeClasspath
+    filter { includeTestsMatching("*Proof") }
+    systemProperty("docket.root", rootDir.path)
+    listOf("seeds", "commit").forEach { name ->
+        providers.gradleProperty("proof.$name").orNull?.let { systemProperty("docket.proof.$name", it) }
+    }
+    outputs.upToDateWhen { false }
+}
+
 tasks.test {
-    filter { excludeTestsMatching("*IT") }
+    filter {
+        excludeTestsMatching("*IT")
+        excludeTestsMatching("*Proof")
+    }
     // Some tests read the saved tariff files, or run make and the script, so a change there runs them again.
     systemProperty("docket.root", rootDir.path)
     inputs.files(fileTree(rootDir) { include("tariff/**", "tools/**", "Makefile") })

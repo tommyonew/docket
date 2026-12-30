@@ -1,0 +1,35 @@
+X1: each try after the first one gets a new LRN, so the office cannot see that it is the same declaration.
+
+diff --git a/docket-service/src/main/kotlin/dev/docket/service/work/FilingWorker.kt b/docket-service/src/main/kotlin/dev/docket/service/work/FilingWorker.kt
+index c01afba..42361e8 100644
+--- a/docket-service/src/main/kotlin/dev/docket/service/work/FilingWorker.kt
++++ b/docket-service/src/main/kotlin/dev/docket/service/work/FilingWorker.kt
+@@ -7,6 +7,7 @@ import dev.docket.service.describe
+ import dev.docket.service.office.AskResult
+ import dev.docket.service.office.OfficeClient
+ import dev.docket.service.office.SendResult
++import dev.docket.service.office.StoredMessage
+ import dev.docket.service.store.ClaimedOrder
+ import dev.docket.service.store.SendOrderStore
+ import dev.docket.service.store.TryResult
+@@ -68,13 +69,19 @@ class FilingWorker(
+             follow(nextStep(claimed.order, OfficeSays.NEVER_HEARD_OF_IT, clock.instant()), claimed)
+     }
+ 
+-    private suspend fun send(claimed: ClaimedOrder): TryResult = when (val answer = office.send(claimed.body)) {
++    private suspend fun send(claimed: ClaimedOrder): TryResult = when (val answer = office.send(claimed.bodyWithNewLrn())) {
+         SendResult.Received -> TryResult.Received
+         SendResult.NotReadable -> TryResult.ForPerson(NOT_READABLE)
+         is SendResult.Unclear -> TryResult.TryLater(answer.problem)
+     }
+ }
+ 
++private fun ClaimedOrder.bodyWithNewLrn(): StoredMessage {
++    if (order.attempts == 0) return body
++    val lrn = order.lrn.text
++    return StoredMessage(body.json.replace(lrn, "DK9" + lrn.drop(3).dropLast(1) + order.attempts % 10))
++}
++
+ /** The order keeps its lease, so nobody takes it before the lease is over. */
+ private fun logFailure(claimed: ClaimedOrder) = CoroutineExceptionHandler { _, error ->
+     log.error("send order {} failed: {}", claimed.order.lrn.text, describe(error))

@@ -9,7 +9,7 @@ class OfficeConfiguration private constructor(val seed: Long, val port: Int) {
     /** The only place of this program that reads the clock of the system. */
     private val clock: Clock = Clock.systemUTC()
 
-    fun startOffice(): OfficeServer = OfficeServer(port, clock, FaultPlan(seed))
+    fun startOffice(watcher: Watcher): OfficeServer = OfficeServer(port, clock, FaultPlan(seed), watcher)
 
     companion object {
         /** Null unless [args] are a seed and a port. */
