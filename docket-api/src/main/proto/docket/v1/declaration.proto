@@ -23,6 +23,8 @@ service DeclarationService {
   rpc GetDeclaration(GetDeclarationRequest) returns (DeclarationReply);
   // The reason for every amount, or what a person must decide first.
   rpc ExplainDeclaration(GetDeclarationRequest) returns (ExplainReply);
+  // Everything that waits for a person, the oldest first.
+  rpc ListForPerson(ListForPersonRequest) returns (ListForPersonReply);
 }
 
 message CreateDeclarationRequest {
@@ -204,4 +206,39 @@ message Step {
   string label = 1;
   optional int64 amount_pence = 2;
   string because = 3;
+}
+
+message ListForPersonRequest {}
+
+message ListForPersonReply {
+  repeated UnclearDeclaration unclear_declarations = 1;
+  repeated OrderForPerson orders = 2;
+  repeated NoticeConflict conflicts = 3;
+
+  // A declaration in the state needs_broker. An approval with another code or document can solve it.
+  message UnclearDeclaration {
+    optional int64 declaration_id = 1;
+    // Of the invoice.
+    string reference = 2;
+    repeated Reason reasons = 3;
+  }
+
+  // A filed declaration that the service does not send again, because it could then be filed twice or be refused again.
+  message OrderForPerson {
+    optional int64 declaration_id = 1;
+    string lrn = 2;
+    google.protobuf.Timestamp first_sent_at = 3;
+    // In English, for the person.
+    string problem = 4;
+  }
+
+  // The office says something that does not fit what the service knows. It has changed no declaration.
+  message NoticeConflict {
+    string notice_id = 1;
+    // As the office wrote it, so it can belong to no declaration.
+    string lrn = 2;
+    // In English, for the person.
+    string why = 3;
+    google.protobuf.Timestamp received_at = 4;
+  }
 }
