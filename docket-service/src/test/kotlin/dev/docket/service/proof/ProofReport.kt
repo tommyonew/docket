@@ -5,12 +5,14 @@ import dev.docket.domain.declaration.toSnapshot
 import dev.docket.office.Incident
 import java.time.Duration
 
+/** One error can lead to hundreds of findings, and the first ones say enough. */
+private const val MOST_FINDINGS = 10
+
 /** What one round did, in numbers. */
 internal class RoundResult(
     val seed: Long,
     val isStopped: Boolean,
     evidence: Evidence,
-    val incidents: Map<Incident, Int>,
     val findings: List<Finding>,
     val time: Duration,
 ) {
@@ -18,6 +20,7 @@ internal class RoundResult(
     val states: Map<State, Int> = evidence.declarations.groupingBy { it.declaration.toSnapshot().state }.eachCount()
     val withPerson = evidence.orders.count { it.status == "WITH_PERSON" }
     val inBooks = evidence.books.size
+    val incidents: Map<Incident, Int> = evidence.seen.groupingBy { it.incident }.eachCount()
 }
 
 /** All rounds together. A run in which something never happened proves nothing about it. */
@@ -56,5 +59,10 @@ internal class ProofReport(
         appendLine("| What happened | How often |")
         appendLine("| --- | --- |")
         totals.forEach { (what, count) -> appendLine("| $what | $count |") }
+        rounds.filter { it.findings.isNotEmpty() }.forEach { round ->
+            appendLine()
+            appendLine("Seed ${round.seed} has ${round.findings.size} findings:")
+            round.findings.take(MOST_FINDINGS).forEach { appendLine("- $it") }
+        }
     }
 }

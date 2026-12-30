@@ -10,7 +10,8 @@ import org.springframework.jdbc.core.simple.JdbcClient
 
 /** Reads everything that a round has left, after its end. */
 internal class EvidenceReader(private val jdbc: JdbcClient, private val office: WatchedOffice) {
-    fun read() = Evidence(
+    fun read(told: List<Told>) = Evidence(
+        told = told,
         declarations = ids().map { checkNotNull(DeclarationRows(jdbc).find(it)) },
         orders = jdbc.sql("SELECT lrn, body, status FROM send_order ORDER BY lrn").query { row, _ ->
             OrderEvidence(row.text("lrn"), Json.decodeFromString(row.text("body")), row.text("status"))
@@ -23,6 +24,7 @@ internal class EvidenceReader(private val jdbc: JdbcClient, private val office: 
         notices = jdbc.sql("SELECT notice_id, status FROM notice ORDER BY seq").query { row, _ ->
             NoticeEvidence(row.text("notice_id"), row.text("status"))
         }.list(),
+        seen = office.seen,
     )
 
     private fun ids(): List<DeclarationId> =

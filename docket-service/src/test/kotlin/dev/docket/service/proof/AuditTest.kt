@@ -10,8 +10,12 @@ import dev.docket.domain.declaration.toSnapshot
 import dev.docket.domain.duty.LineAssessment
 import dev.docket.domain.money.Pence
 import dev.docket.office.FilingLine
+import dev.docket.office.Incident
+import dev.docket.service.store.APPROVE_GARMENTS
+import dev.docket.service.store.APPROVE_TUBES
 import dev.docket.service.store.Change
 import dev.docket.service.store.EachState
+import dev.docket.service.store.INVOICE
 import dev.docket.service.store.NOW
 import dev.docket.service.store.Stored
 import dev.docket.service.store.TARIFF
@@ -30,7 +34,16 @@ class AuditTest {
     private val refused = EachState(DeclarationId(3)).refused
     private val withPerson = EachState(DeclarationId(4)).filing
 
+    private val approvals = mapOf(1 to APPROVE_TUBES, 2 to APPROVE_GARMENTS)
+    private val withoutDocuments = approvals + (1 to APPROVE_TUBES.copy(documents = emptySet()))
+
     private val sound = Evidence(
+        told = listOf(
+            Told(DeclarationId(1), INVOICE, withoutDocuments, filedTotal = null),
+            Told(DeclarationId(2), INVOICE, approvals, Pence(303_120)),
+            Told(DeclarationId(3), INVOICE, approvals, Pence(303_120)),
+            Told(DeclarationId(4), INVOICE, approvals, Pence(303_120)),
+        ),
         declarations = listOf(needsBroker, released, refused, withPerson).map { Stored(it, versionOf(it)) },
         orders = listOf(
             OrderEvidence("DK000000000002", booked("DK000000000002"), "RECEIVED"),
@@ -45,6 +58,11 @@ class AuditTest {
             DeclarationId(4) to history("DRAFT", "DRAFT", "READY", "FILING"),
         ),
         notices = listOf(NoticeEvidence("n-1", "APPLIED"), NoticeEvidence("n-2", "REPEATED")),
+        seen = listOf(
+            Seen("DK000000000002", Incident.ANSWER_LOST),
+            Seen("DK000000000003", Incident.SLOW),
+            Seen("DK000000000003", Incident.COPY_REFUSED),
+        ),
     )
 
     private fun versionOf(declaration: Declaration) = when (declaration) {
@@ -77,6 +95,11 @@ class AuditTest {
 
     private fun Evidence.withHistory(id: Long, vararg states: String) =
         copy(history = history + (DeclarationId(id) to history(*states)))
+
+    /** As many versions as states, so that only the moves can be wrong. */
+    private fun Evidence.withMoves(id: Long, vararg states: String) = withHistory(id, *states).copy(
+        declarations = declarations.map { if (it.declaration.id.value == id) it.copy(version = states.size) else it },
+    )
 
     /** The planted error leads to exactly this check, and the text names what a person must look at. */
     private fun isFound(check: Check, name: String, evidence: Evidence) {
@@ -124,6 +147,8 @@ class AuditTest {
         val stopped = sound.copy(declarations = sound.declarations.filterNot { it.declaration == released } + accepted)
         val history = arrayOf("DRAFT", "DRAFT", "READY", "FILING", "ACCEPTED")
         isFound(Check.A3, "DK000000000002", stopped.withHistory(2, *history))
+        // It ended well, and the office knows nothing of it.
+        isFound(Check.A3, "DK000000000002", sound.copy(books = sound.books.take(1)))
     }
 
     /** The first line of declaration 3, changed after it was assessed. */
@@ -137,10 +162,18 @@ class AuditTest {
     @Test
     fun `A4 - an assessment that does not come out again, or steps that lead to another amount`() {
         isFound(Check.A4, "declaration 3", withLine { it.copy(reliefsNotClaimed = listOf("planted")) })
-        val steps = withLine { line ->
-            line.copy(steps = line.steps.map { if (it.label == "Duty") it.copy(amount = Pence(1)) else it })
+        val customs = listOf("Value", "Share of transport", "Customs value", "Duty")
+        val vat = listOf("Share of costs after the border", "VAT value", "VAT")
+        (customs + vat).forEach { label ->
+            val steps = withLine { line ->
+                line.steps.count { it.label == label } shouldBe 1
+                line.copy(steps = line.steps.map { if (it.label == label) it.copy(amount = Pence(1)) else it })
+            }
+            withClue(label) {
+                audit(steps).map { it.text } shouldContain
+                    "the steps of line 1 of declaration 3 do not lead to its amounts"
+            }
         }
-        audit(steps).map { it.text } shouldContain "the steps of line 1 of declaration 3 do not lead to its amounts"
     }
 
     @Test
@@ -160,9 +193,58 @@ class AuditTest {
     }
 
     @Test
+    fun `A5 - each move that is not allowed, alone in its history`() {
+        listOf(
+            listOf("DRAFT", "FILING", "REFUSED"),
+            listOf("DRAFT", "NEEDS_BROKER", "FILING", "REFUSED"),
+            listOf("DRAFT", "READY", "REFUSED"),
+            listOf("DRAFT", "READY", "FILING", "FILING", "REFUSED"),
+            listOf("DRAFT", "READY", "FILING", "DRAFT", "READY", "FILING", "REFUSED"),
+            listOf("DRAFT", "READY", "FILING", "NEEDS_BROKER", "READY", "FILING", "REFUSED"),
+            listOf("DRAFT", "READY", "FILING", "READY", "FILING", "REFUSED"),
+            listOf("DRAFT", "READY", "FILING", "ACCEPTED", "REFUSED"),
+            listOf("DRAFT", "READY", "FILING", "REFUSED", "REFUSED"),
+        ).forEach { isFound(Check.A5, "declaration 3", sound.withMoves(3, *it.toTypedArray())) }
+        listOf(
+            listOf("DRAFT", "READY", "ACCEPTED", "RELEASED"),
+            listOf("DRAFT", "READY", "FILING", "RELEASED"),
+            listOf("DRAFT", "READY", "FILING", "ACCEPTED", "ACCEPTED", "RELEASED"),
+            listOf("DRAFT", "READY", "FILING", "ACCEPTED", "RELEASED", "RELEASED"),
+        ).forEach { isFound(Check.A5, "declaration 2", sound.withMoves(2, *it.toTypedArray())) }
+    }
+
+    @Test
     fun `A6 - a notice that still waits, or one that did not fit`() {
         listOf("WAITING", "CONFLICT").forEach { status ->
             isFound(Check.A6, "n-3", sound.copy(notices = sound.notices + NoticeEvidence("n-3", status)))
         }
+    }
+
+    private fun Evidence.withTold(id: Long, change: (Told) -> Told) =
+        copy(told = told.map { if (it.id == DeclarationId(id)) change(it) else it })
+
+    @Test
+    fun `A7 - a filing that the caller heard of and nobody stored`() {
+        val id = DeclarationId(5)
+        val heard = sound.copy(told = sound.told + Told(id, INVOICE, approvals, Pence(303_120)))
+        isFound(Check.A7, "declaration 5", heard)
+        val stillReady = heard.copy(declarations = sound.declarations + Stored(EachState(id).ready, version = 3))
+        isFound(Check.A7, "declaration 5", stillReady.withHistory(5, "DRAFT", "DRAFT", "READY"))
+    }
+
+    @Test
+    fun `A7 - a declaration that says something else than its caller`() {
+        isFound(Check.A7, "declaration 1", sound.copy(told = sound.told.drop(1)))
+        isFound(Check.A7, "declaration 2", sound.withTold(2) { it.copy(filedTotal = null) })
+        isFound(Check.A7, "declaration 2", sound.withTold(2) { it.copy(filedTotal = Pence(303_121)) })
+        val other = INVOICE.copy(transportToBorder = Pence(0))
+        isFound(Check.A7, "declaration 2", sound.withTold(2) { it.copy(invoice = other) })
+        isFound(Check.A7, "declaration 2", sound.withTold(2) { it.copy(approvals = withoutDocuments) })
+    }
+
+    @Test
+    fun `A8 - a second copy of a declaration whose request was not slow`() {
+        val copy = Seen("DK000000000002", Incident.COPY_REFUSED)
+        isFound(Check.A8, "DK000000000002", sound.copy(seen = sound.seen + copy))
     }
 }

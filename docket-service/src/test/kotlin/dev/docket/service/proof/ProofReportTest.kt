@@ -14,17 +14,20 @@ class ProofReportTest {
     private val states = EachState(DeclarationId(1))
     private val body = Booked("DK000000000001", "INV-7", 1, 2, emptyList())
     private val everything = Evidence(
+        told = emptyList(),
         declarations = listOf(states.released, states.refused, states.needsBroker, states.filing).map { Stored(it, 1) },
         orders = listOf("RECEIVED", "WITH_PERSON").map { OrderEvidence("DK000000000001", body, it) },
         books = listOf(body, body, body),
         history = emptyMap(),
         notices = emptyList(),
+        seen = emptyList(),
     )
     private val twiceEach = Incident.entries.associateWith { 2 }
 
     private fun report(evidence: Evidence, incidents: Map<Incident, Int>): ProofReport {
         val findings = listOf(Finding(Check.A2, "planted"))
-        val round = RoundResult(3, isStopped = true, evidence, incidents, findings, Duration.ofSeconds(12))
+        val seen = incidents.flatMap { (incident, times) -> List(times) { Seen("DK000000000001", incident) } }
+        val round = RoundResult(3, isStopped = true, evidence.copy(seen = seen), findings, Duration.ofSeconds(12))
         return ProofReport(listOf(round, round), "this machine", "abc1234")
     }
 
@@ -55,5 +58,6 @@ class ProofReportTest {
         text shouldContain "2 rounds, 8 declarations, commit abc1234\nthis machine\n"
         text shouldContain "| 3 | yes | 4 | 3 | 1 | 1 | 12 |"
         text shouldContain "| a second copy is refused | 4 |"
+        text shouldContain "Seed 3 has 1 findings:\n- A2: planted\n"
     }
 }

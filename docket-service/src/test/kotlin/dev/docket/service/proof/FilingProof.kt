@@ -31,6 +31,10 @@ class FilingProof : DatabaseIT() {
         (LoggerFactory.getLogger(Logger.ROOT_LOGGER_NAME) as Logger).level = Level.ERROR
     }
 
+    /** The answer goes on with the name of the package. */
+    private fun postgresVersion(): String =
+        jdbc.sql("SHOW server_version").query(String::class.java).single().substringBefore(' ')
+
     private fun seeds(): List<Long> = (1L..System.getProperty("docket.proof.seeds", "3").toLong()).toList()
 
     @ParameterizedTest(name = "seed {0}")
@@ -42,7 +46,7 @@ class FilingProof : DatabaseIT() {
             val evidence = round.run()
             val findings = Audit(evidence, tariff).findings()
             val time = Duration.between(start, Instant.now())
-            rounds += RoundResult(seed, isStopped, evidence, round.office.incidents, findings, time)
+            rounds += RoundResult(seed, isStopped, evidence, findings, time)
             findings.shouldBeEmpty()
         }
     }
@@ -50,7 +54,7 @@ class FilingProof : DatabaseIT() {
     @AfterAll
     fun `a run in which something never happened proves nothing`() {
         val machine = "${LocalDate.now()}, ${System.getProperty("os.name")} ${System.getProperty("os.arch")}, " +
-            "Java ${System.getProperty("java.version")}, PostgreSQL 16.16 in a container"
+            "Java ${System.getProperty("java.version")}, PostgreSQL ${postgresVersion()} in a container"
         val report = ProofReport(rounds, machine, System.getProperty("docket.proof.commit", "unknown"))
         Files.writeString(Files.createDirectories(root.resolve("build")).resolve("proof.md"), report.text())
         report.neverHappened().shouldBeEmpty()
