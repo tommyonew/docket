@@ -122,7 +122,8 @@ class NoticePageTest {
 
     @Test
     fun `brackets and quotes inside a text are no values, so nothing of it is cut`() {
-        val problem = "[{".repeat(50) + """ "Line 2" \ """ + "[".repeat(50)
+        // One quote, because two of them could cancel each other out, and a backslash right before the end.
+        val problem = "[{".repeat(50) + """ 8" \ """ + "[".repeat(50) + "\\"
         val json = noticeJson(1, "REFUSED").replace("The importer is not known.", problem.toJsonText())
         read(json).shouldBeInstanceOf<Notice.RefusedNotice>().problems shouldBe listOf(problem, PROBLEMS.last())
     }
