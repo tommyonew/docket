@@ -9,7 +9,7 @@ import java.time.Instant
 /** A send order that a person has now. */
 data class OrderForPerson(val lrn: Lrn, val firstSentAt: Instant?, val problem: String)
 
-/** [lrn] is the text of the office. */
+/** [lrn] is the text of the office, cut to the length of the column. */
 data class NoticeConflict(val id: NoticeId, val lrn: String, val why: String, val receivedAt: Instant)
 
 data class ForPerson(

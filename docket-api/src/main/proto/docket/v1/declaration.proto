@@ -23,7 +23,7 @@ service DeclarationService {
   rpc GetDeclaration(GetDeclarationRequest) returns (DeclarationReply);
   // The reason for every amount, or what a person must decide first.
   rpc ExplainDeclaration(GetDeclarationRequest) returns (ExplainReply);
-  // Everything that waits for a person, the oldest first.
+  // What waits for a person, the oldest first. A release that came without its acceptance is not here: it still waits.
   rpc ListForPerson(ListForPersonRequest) returns (ListForPersonReply);
 }
 
@@ -235,7 +235,7 @@ message ListForPersonReply {
   // The office says something that does not fit what the service knows. It has changed no declaration.
   message NoticeConflict {
     string notice_id = 1;
-    // As the office wrote it, so it can belong to no declaration.
+    // From the office, cut to 22 characters, so it can belong to no declaration.
     string lrn = 2;
     // In English, for the person.
     string why = 3;

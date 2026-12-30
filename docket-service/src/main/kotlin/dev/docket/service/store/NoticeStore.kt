@@ -80,8 +80,8 @@ class NoticeStore(
         }
         finish(id, result)
         // Also one that is too early or a conflict: the office can only know what it has.
-        val settled = notice?.lrn?.takeIf(sendOrders::settle)
-        return Applied(result, settled)
+        val isSettled = notice != null && sendOrders.settle(notice.lrn)
+        return Applied(result, settled = notice?.lrn.takeIf { isSettled })
     }
 
     private fun follow(seen: Stored, notice: Notice): ApplyResult =
