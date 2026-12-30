@@ -152,6 +152,12 @@ class DocketApplicationIT : DatabaseIT() {
     }
 
     @Test
+    fun `the settings for filing are those of the spec`() {
+        val names = listOf("office.timeout", "filing.tick", "filing.at-once", "filing.lease")
+        names.map { context.environment.getProperty("docket.$it") } shouldBe listOf("5s", "1s", "4", "30s")
+    }
+
+    @Test
     fun `the service does not start when the office is on another computer`() {
         val error = shouldThrow<BeansException> { startWith("http://customs.example:9191").close() }
         generateSequence<Throwable>(error) { it.cause }.last().message shouldContain "the office must be on 127.0.0.1"

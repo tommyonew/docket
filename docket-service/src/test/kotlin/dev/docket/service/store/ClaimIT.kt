@@ -2,6 +2,7 @@ package dev.docket.service.store
 
 import dev.docket.domain.filing.NextStep
 import dev.docket.service.office.officeMessage
+import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.matchers.collections.shouldContainExactlyInAnyOrder
 import io.kotest.matchers.shouldBe
 import kotlinx.serialization.json.Json
@@ -161,6 +162,21 @@ class ClaimIT : SendOrderIT() {
         plantError("CONSTRAINT TRIGGER planted AFTER UPDATE ON send_order DEFERRABLE INITIALLY DEFERRED")
         failsAsPlanted { orders.claim(4) }
         order(lrn) shouldBe OrderRow("WAITING", null, 0, NOW, leasedUntil = null, lastProblem = null)
+    }
+
+    @Test
+    fun `an order with an LRN that does not come from its declaration is never given out`() {
+        filed()
+        val wrong = "DK000000000999"
+        val body = jdbc.sql("DELETE FROM send_order RETURNING body::text").query(String::class.java).single()
+        jdbc.sql("UPDATE declaration SET lrn = '$wrong'").update()
+        jdbc.sql(
+            """
+            INSERT INTO send_order (lrn, body, status, attempts, next_try_at)
+            VALUES ('$wrong', CAST(:body AS JSONB), 'WAITING', 0, '$NOW')
+            """,
+        ).param("body", body).update()
+        shouldThrow<IllegalStateException> { orders.claim(4) }
     }
 
     @Test

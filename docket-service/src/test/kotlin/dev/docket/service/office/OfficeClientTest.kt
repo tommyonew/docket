@@ -5,19 +5,19 @@ import dev.docket.office.SendFault
 import dev.docket.service.store.NOW
 import dev.docket.service.store.TestClock
 import io.kotest.matchers.shouldBe
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Test
-import java.net.InetAddress
 import java.net.InetSocketAddress
 import java.net.ProxySelector
 import java.net.ServerSocket
 import java.net.URI
 import java.time.Duration
 import java.util.concurrent.CopyOnWriteArrayList
-import kotlin.concurrent.thread
-
-private val THIS_COMPUTER: InetAddress = InetAddress.getByName("127.0.0.1")
+import java.util.concurrent.TimeUnit
 
 /** The client against the fake office over the network, and against servers that answer what a test wants. */
 class OfficeClientTest {
@@ -95,12 +95,25 @@ class OfficeClientTest {
     }
 
     @Test
-    fun `an answer that starts and never ends is unclear too`() {
-        ServerSocket(0, 1, THIS_COMPUTER).use { server ->
-            val start = "HTTP/1.1 202 Accepted\r\nContent-Length: 9\r\n\r\n"
-            thread(isDaemon = true) { server.accept().getOutputStream().write(start.toByteArray()) }
-            val hanging = client("http://127.0.0.1:${server.localPort}", Duration.ofSeconds(1))
-            runBlocking { hanging.send(body(123)) } shouldBe SendResult.Unclear("no answer within 1 s")
+    fun `an answer that never comes or never ends is unclear, and its connection is closed`() {
+        listOf("", "HTTP/1.1 202 Accepted\r\nContent-Length: 9\r\n\r\n").forEach { start ->
+            HangingOffice(start).use { hanging ->
+                val client = client(hanging.url, Duration.ofSeconds(1))
+                runBlocking { client.send(body(123)) } shouldBe SendResult.Unclear("no answer within 1 s")
+                hanging.connectionEnded.await(3, TimeUnit.SECONDS) shouldBe true
+            }
+        }
+    }
+
+    @Test
+    fun `a request that is cancelled closes its connection at once`() {
+        HangingOffice(start = "").use { hanging ->
+            runBlocking {
+                val sending = launch(Dispatchers.IO) { client(hanging.url, Duration.ofSeconds(30)).send(body(123)) }
+                hanging.reached.await(10, TimeUnit.SECONDS) shouldBe true
+                sending.cancelAndJoin()
+            }
+            hanging.connectionEnded.await(3, TimeUnit.SECONDS) shouldBe true
         }
     }
 

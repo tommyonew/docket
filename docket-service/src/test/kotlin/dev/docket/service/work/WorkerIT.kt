@@ -19,7 +19,8 @@ abstract class WorkerIT : SendOrderIT() {
     @AfterEach
     fun stopOffice() = office.close()
 
-    protected fun client(timeout: Duration = PATIENT) = OfficeClient(OfficeAddress(URI(office.url)), timeout)
+    protected fun client(timeout: Duration = PATIENT, url: String = office.url) =
+        OfficeClient(OfficeAddress(URI(url)), timeout)
 
     protected fun worker(timeout: Duration = PATIENT) = worker(client(timeout))
 

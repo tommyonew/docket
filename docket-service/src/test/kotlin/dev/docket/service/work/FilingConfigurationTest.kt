@@ -32,6 +32,14 @@ class FilingConfigurationTest {
     }
 
     @Test
+    fun `a client that gives up in less than a second is refused, because it could never get an answer`() {
+        shouldNotThrowAny { configuration.officeClient("http://127.0.0.1:9191", Duration.ofSeconds(1)) }
+        listOf(Duration.ZERO, Duration.ofMillis(999)).forEach { short ->
+            shouldThrow<IllegalArgumentException> { configuration.officeClient("http://127.0.0.1:9191", short) }
+        }
+    }
+
+    @Test
     fun `a lease must be longer than a question and a sending, or two workers could have the same order`() {
         shouldNotThrowAny { store(Duration.ofSeconds(30)) }
         shouldThrow<IllegalArgumentException> { store(Duration.ofSeconds(10)) }.message shouldContain "lease"

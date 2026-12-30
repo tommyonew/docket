@@ -2,6 +2,7 @@ package dev.docket.service.work
 
 import dev.docket.domain.declaration.Lrn
 import dev.docket.office.SendFault
+import dev.docket.service.office.FixedOffice
 import dev.docket.service.office.body
 import dev.docket.service.office.officeMessage
 import dev.docket.service.store.LEASE
@@ -172,6 +173,32 @@ class FilingWorkerIT : WorkerIT() {
         val row = order(lrn)
         listOf(row.status, row.attempts, row.lastProblem) shouldBe listOf("WAITING", 2, "the office cannot be reached")
         row.nextTryAt shouldBe clock.time.plusSeconds(2)
+    }
+
+    @Test
+    fun `an unclear answer to the question is no reason to send, not even when a day is over`() {
+        val lrn = filed()
+        orders.claim(4)
+        FixedOffice(toQuestion = 503, toSending = 202).use { unclear ->
+            listOf(LEASE, Duration.ofHours(24)).forEach {
+                passes(it)
+                runBlocking { worker(client(url = unclear.url)).sendDue() }
+            }
+            unclear.requests shouldBe listOf("GET", "GET")
+        }
+        order(lrn).status shouldBe "WAITING"
+        order(lrn).lastProblem shouldBe "the office answered 503"
+    }
+
+    @Test
+    fun `after a crash the question comes before the sending`() {
+        filed()
+        orders.claim(4)
+        passes(LEASE)
+        FixedOffice(toQuestion = 404, toSending = 202).use { office ->
+            runBlocking { worker(client(url = office.url)).sendDue() }
+            office.requests shouldBe listOf("GET", "POST")
+        }
     }
 
     @Test

@@ -1,16 +1,22 @@
 package dev.docket.service.work
 
+import ch.qos.logback.classic.Logger
+import ch.qos.logback.classic.spi.ILoggingEvent
+import ch.qos.logback.core.read.ListAppender
 import com.sun.net.httpserver.HttpServer
+import dev.docket.domain.declaration.Lrn
 import dev.docket.office.SendFault
 import dev.docket.service.office.OfficeAddress
 import dev.docket.service.office.OfficeClient
 import dev.docket.service.store.LEASE
 import io.kotest.matchers.collections.shouldContainExactlyInAnyOrder
 import io.kotest.matchers.shouldBe
+import io.kotest.matchers.string.shouldStartWith
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import org.junit.jupiter.api.Test
+import org.slf4j.LoggerFactory
 import java.net.InetAddress
 import java.net.InetSocketAddress
 import java.net.URI
@@ -21,6 +27,17 @@ import java.util.concurrent.TimeUnit
 
 /** Several orders at the same time, and several workers. */
 class SeveralOrdersIT : WorkerIT() {
+    private fun refuseResultOf(lrn: Lrn) {
+        jdbc.sql(
+            """
+            CREATE FUNCTION planted() RETURNS trigger LANGUAGE plpgsql AS 'BEGIN
+                IF NEW.lrn = ''${lrn.text}'' AND NEW.leased_until IS NULL THEN RAISE EXCEPTION ''planted''; END IF;
+                RETURN NEW; END'
+            """,
+        ).update()
+        jdbc.sql("CREATE TRIGGER planted BEFORE UPDATE ON send_order FOR EACH ROW EXECUTE FUNCTION planted()").update()
+    }
+
     @Test
     fun `two workers at the same time send each order once`() {
         val filed = (1..10).map { filed("r-$it").text }
@@ -80,14 +97,7 @@ class SeveralOrdersIT : WorkerIT() {
     @Test
     fun `an order whose result cannot be stored stops no other one, and is not sent again`() {
         val filed = (1..5).map { filed("r-$it") }
-        jdbc.sql(
-            """
-            CREATE FUNCTION planted() RETURNS trigger LANGUAGE plpgsql AS 'BEGIN
-                IF NEW.lrn = ''${filed[1].text}'' AND NEW.leased_until IS NULL THEN RAISE EXCEPTION ''planted''; END IF;
-                RETURN NEW; END'
-            """,
-        ).update()
-        jdbc.sql("CREATE TRIGGER planted BEFORE UPDATE ON send_order FOR EACH ROW EXECUTE FUNCTION planted()").update()
+        refuseResultOf(filed[1])
         work()
         statuses() shouldBe listOf("RECEIVED", "WAITING", "RECEIVED", "RECEIVED", "RECEIVED")
         removePlantedError()
@@ -95,5 +105,20 @@ class SeveralOrdersIT : WorkerIT() {
         work()
         statuses() shouldBe filed.map { "RECEIVED" }
         office.faults.sent.size shouldBe 5
+    }
+
+    @Test
+    fun `an order that fails is one line in the log, with its LRN`() {
+        val logger = LoggerFactory.getLogger(FilingWorker::class.java) as Logger
+        val written = ListAppender<ILoggingEvent>().apply { start() }
+        val lrn = filed()
+        refuseResultOf(lrn)
+        logger.addAppender(written)
+        try {
+            work()
+        } finally {
+            logger.detachAppender(written)
+        }
+        written.list.single().formattedMessage shouldStartWith "send order ${lrn.text} failed: "
     }
 }
