@@ -97,6 +97,24 @@ class FaultsTest : OfficeTest() {
     }
 
     @Test
+    fun `B1 to B5 - every request can meet a fault, also when the office has the declaration already`() {
+        faults.sending[1] = SendFault.Failure
+        faults.sending[2] = SendFault.LostAnswer
+        faults.sending[3] = SendFault.Failure
+        faults.sending[4] = SendFault.LostRequest
+        faults.sending[5] = SendFault.FailureAfterStoring
+        client.send() shouldBe 500
+        client.books() shouldBe emptyList()
+        shouldThrow<IOException> { client.send() }
+        val stored = client.books().single()
+        client.send() shouldBe 500
+        shouldThrow<IOException> { client.send() }
+        client.send() shouldBe 500
+        client.send() shouldBe 409
+        client.books() shouldBe listOf(stored)
+    }
+
+    @Test
     fun `B6 - a notice comes twice, with a new number and the same id`() {
         faults.course = Course(isRefused = false, fault = NoticeFault.TWICE)
         client.send()
