@@ -144,6 +144,16 @@ class NoticePageTest {
     }
 
     @Test
+    fun `every text of a notice is stored with such characters replaced, or the database would refuse the page`() {
+        fun body(sign: String) = newNotice(
+            """{ "seq": 1, "noticeId": "n-1", "lrn": "a$sign", "kind": "REFUSED", "mrn": "b$sign", "at": "c$sign",
+                "problems": ["d$sign"] }""",
+        ).body
+        listOf("\\u0000", "\\ud83d").forEach { body(it) shouldBe body("\uFFFD") }
+        body("").keys shouldBe setOf("lrn", "kind", "mrn", "at", "problems")
+    }
+
+    @Test
     fun `a notice id is visible text, because it goes into the log`() {
         NoticeId("n-9").text shouldBe "n-9"
         listOf("", "a\nb", "é").forEach { shouldThrow<IllegalArgumentException> { NoticeId(it) } }
