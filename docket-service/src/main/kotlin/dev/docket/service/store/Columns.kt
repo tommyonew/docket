@@ -2,6 +2,7 @@ package dev.docket.service.store
 
 import kotlinx.serialization.json.Json
 import org.springframework.jdbc.core.simple.JdbcClient.StatementSpec
+import org.springframework.transaction.support.TransactionSynchronizationManager
 import java.sql.ResultSet
 import java.sql.Types
 import java.time.Clock
@@ -12,6 +13,14 @@ import java.time.temporal.ChronoUnit
 
 /** PostgreSQL keeps microseconds. A time with more would come back as another one. */
 internal fun Clock.now(): Instant = instant().truncatedTo(ChronoUnit.MICROS)
+
+/**
+ * Without a transaction, an error after the first statement would leave a declaration without its history, and the lock
+ * on a send order would end with the statement that took it.
+ */
+internal fun checkTransaction() = check(TransactionSynchronizationManager.isActualTransactionActive()) {
+    "this is done only inside a transaction"
+}
 
 internal inline fun <reified T : Any> StatementSpec.json(name: String, value: T?): StatementSpec =
     param(name, value?.let { Json.encodeToString(it) }, Types.OTHER)

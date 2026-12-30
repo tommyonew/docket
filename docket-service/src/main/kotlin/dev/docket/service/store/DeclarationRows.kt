@@ -10,7 +10,6 @@ import dev.docket.domain.declaration.toDeclaration
 import dev.docket.domain.declaration.toSnapshot
 import org.springframework.jdbc.core.simple.JdbcClient
 import org.springframework.stereotype.Repository
-import org.springframework.transaction.support.TransactionSynchronizationManager
 import java.sql.ResultSet
 import java.time.Instant
 import kotlin.jvm.optionals.getOrNull
@@ -113,11 +112,6 @@ class DeclarationRows(private val jdbc: JdbcClient) {
 }
 
 private fun DeclarationSnapshot.approvalsJson() = approvals.mapValues { it.value.toJson() }
-
-/** Without a transaction, an error after the first statement would leave a change that has no history. */
-private fun checkTransaction() = check(TransactionSynchronizationManager.isActualTransactionActive()) {
-    "a declaration is changed only inside a transaction"
-}
 
 private fun ResultSet.readDeclaration(): Declaration = DeclarationSnapshot(
     id = DeclarationId(getLong("id")),

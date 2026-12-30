@@ -2,7 +2,7 @@
 
 Docket is going to be a small customs filing service in Kotlin and Spring Boot. The plan: it takes an invoice, works out UK import duty and VAT, files a declaration with a fake customs office, and follows it until the goods are released.
 
-**This is in progress.** The part that works out duty and VAT is done, and you can try it on the command line. There is also a gRPC service that stores declarations, works out the amounts and takes the order to file. Nothing is sent to an office yet, so a filed declaration waits.
+**This is in progress.** The part that works out duty and VAT is done, and you can try it on the command line. There is also a gRPC service that stores declarations, works out the amounts and files them with a fake customs office. It does not read the answers of the office yet, so a filed declaration stays `filing`.
 
 **Docket will never file anything with a real authority.** The customs office is a fake one, made for this project. Invoices, companies and people are invented.
 
@@ -13,11 +13,12 @@ Docket is going to be a small customs filing service in Kotlin and Spring Boot. 
 - **A gRPC service for a whole invoice.** A caller creates a declaration, approves a code for each line, sees the total and files. The caller sends the total that the person saw, and with another total nothing is filed. A missing number is an error and never 0. The code splits transport and other costs over the lines without losing a penny.
 - **The states of a declaration.** From draft to released, each state has only its own moves, so code that files a draft or accepts twice does not compile. A test runs the compiler on files with wrong moves.
 - **Storing a declaration in PostgreSQL.** The same request twice gives one declaration. When two people change the same declaration, one of them gets nothing stored. Filing writes the new state, the order to send it and the history in one transaction, or nothing at all. The tables refuse a row that does not fit its state, whoever writes it.
-- **A fake customs office that goes wrong.** `make office` starts it. It loses requests and answers, stores a declaration although it said 500, and sends notices twice, late or in the wrong order. The faults come from a seed, so the same declarations meet the same faults again. The service does not send anything to it yet.
+- **A fake customs office that goes wrong.** `make office` starts it. It loses requests and answers, stores a declaration although it said 500, and sends notices twice, late or in the wrong order. The faults come from a seed, so the same declarations meet the same faults again.
+- **Filing once.** The service brings each filed declaration to the office, through all of these faults and through a crash at any point. After an unclear answer it asks the office before it sends again. When a day has passed and the office has never heard of a declaration, a person must decide.
 
 ## Still to come
 
-- filing with the fake customs office, and reading its notices
+- reading the notices of the fake customs office
 - a demo that runs from the invoice to the release of the goods
 
 [PROGRESS.md](PROGRESS.md) says where the work stands, and has the decisions behind it.
@@ -54,7 +55,7 @@ Contains public sector information licensed under the Open Government Licence v3
 
 ### The service
 
-This needs a running Docker and [grpcurl](https://github.com/fullstorydev/grpcurl) (`brew install grpcurl`). Start an empty database and the service:
+This needs a running Docker and [grpcurl](https://github.com/fullstorydev/grpcurl) (`brew install grpcurl`). Start the fake customs office in a window of its own with `make office`. In another one, start an empty database and the service:
 
 ```bash
 docker run --rm -d --name docket-db -p 127.0.0.1:25432:5432 \
@@ -62,7 +63,7 @@ docker run --rm -d --name docket-db -p 127.0.0.1:25432:5432 \
 make run
 ```
 
-In a second window, send the same tubes as an invoice, and approve a code for the line:
+In a third window, send the same tubes as an invoice, and approve a code for the line:
 
 ```bash
 grpcurl -plaintext -d '{ "request_id": "try-1", "created_by": "Alex Example",
@@ -82,7 +83,9 @@ grpcurl -plaintext -d '{ "declaration_id": 1, "confirmed_total_pence": 217600, "
   127.0.0.1:9090 docket.v1.DeclarationService/FileDeclaration
 ```
 
-`GetDeclaration` and `ExplainDeclaration` take `{ "declaration_id": 1 }`. The service has no sign-in and listens on this computer only. `docker stop docket-db` removes the database with everything in it.
+About a second later the log of the service says `send order DK000000000001 is now RECEIVED`. When the office loses something, it says what went wrong and when it tries again. The books of the office are at <http://127.0.0.1:9191/books>.
+
+`GetDeclaration` and `ExplainDeclaration` take `{ "declaration_id": 1 }`. The service has no sign-in and listens on this computer only. `docker stop docket-db` removes the database with everything in it. Then stop the office too: a new database starts at number 1 again, and an office that still has these numbers would take a new declaration for a copy.
 
 ### The checks
 
