@@ -3,11 +3,16 @@ package dev.docket.service.proof
 import dev.docket.domain.declaration.Accepted
 import dev.docket.domain.declaration.Declaration
 import dev.docket.domain.declaration.DeclarationId
+import dev.docket.domain.declaration.Draft
+import dev.docket.domain.declaration.Filing
+import dev.docket.domain.declaration.NeedsBroker
+import dev.docket.domain.declaration.Ready
+import dev.docket.domain.declaration.Refused
 import dev.docket.domain.declaration.Released
-import dev.docket.domain.declaration.Sent
 import dev.docket.domain.declaration.toDeclaration
 import dev.docket.domain.declaration.toSnapshot
 import dev.docket.domain.duty.LineAssessment
+import dev.docket.domain.duty.Reason
 import dev.docket.domain.money.Pence
 import dev.docket.office.FilingLine
 import dev.docket.office.Incident
@@ -68,8 +73,9 @@ class AuditTest {
     private fun versionOf(declaration: Declaration) = when (declaration) {
         is Released -> 6
         is Accepted -> 5
-        is Sent -> if (declaration == refused) 5 else 4
-        else -> 3
+        is Refused -> 5
+        is Filing -> 4
+        is Draft, is NeedsBroker, is Ready -> 3
     }
 
     private fun history(vararg states: String) =
@@ -177,6 +183,19 @@ class AuditTest {
     }
 
     @Test
+    fun `A4 - other reasons for a person, or a declaration that should be further on its way`() {
+        val row = needsBroker.toSnapshot()
+        val other = row.copy(reasons = listOf(Reason.CodeNotFound(1))).toDeclaration()
+        isFound(Check.A4, "declaration 1", sound.withDeclaration(other))
+        val withDocuments = sound.withTold(1) { it.copy(approvals = approvals) }
+        val stillWithPerson = row.copy(approvals = approvals).toDeclaration()
+        isFound(Check.A4, "declaration 1", withDocuments.withDeclaration(stillWithPerson))
+        val draft = EachState(DeclarationId(1)).draft.toSnapshot().copy(approvals = approvals).toDeclaration()
+        val stillDraft = withDocuments.withDeclaration(draft).withHistory(1, "DRAFT", "DRAFT", "DRAFT")
+        isFound(Check.A4, "declaration 1", stillDraft)
+    }
+
+    @Test
     fun `A5 - a history with a hole, a wrong start, a move that is not allowed or another end`() {
         val gap = sound.history.getValue(DeclarationId(2)).filterNot { it.version == 2 }
         isFound(Check.A5, "declaration 2", sound.copy(history = sound.history + (DeclarationId(2) to gap)))
@@ -243,7 +262,13 @@ class AuditTest {
     }
 
     @Test
-    fun `A8 - a second copy of a declaration whose request was not slow`() {
+    fun `A7 - one declaration for two callers`() {
+        val other = sound.told.first().copy(invoice = INVOICE.copy(reference = "INV-8"))
+        isFound(Check.A7, "declaration 1", sound.copy(told = listOf(other) + sound.told))
+    }
+
+    @Test
+    fun `A8 - a second copy of a declaration without a slow request`() {
         val copy = Seen("DK000000000002", Incident.COPY_REFUSED)
         isFound(Check.A8, "DK000000000002", sound.copy(seen = sound.seen + copy))
     }
