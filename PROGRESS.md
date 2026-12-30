@@ -1,5 +1,5 @@
 # Progress
-Now: S08, started on `slice/S08`.
+Now: S08 on `slice/S08` is blocked. Three reviews, and none passed. The third found one missing test and no wrong behaviour. Tommy decides how it goes on.
 
 | Slice | Date | Commit | Decisions |
 | --- | --- | --- | --- |
