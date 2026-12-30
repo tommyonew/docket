@@ -12,6 +12,7 @@ import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.types.shouldBeInstanceOf
 import kotlinx.coroutines.runBlocking
+import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.jsonPrimitive
 import org.junit.jupiter.api.Test
 import java.net.URI
@@ -23,6 +24,9 @@ private val CANNOT_BE_READ = NoticesResult.Unclear("the office sent something th
 
 class NoticePageTest {
     private fun client(url: String) = OfficeClient(OfficeAddress(URI(url)), Duration.ofSeconds(5))
+
+    /** Without the quotes around it. */
+    private fun String.toJsonText(): String = JsonPrimitive(this).toString().removeSurrounding("\"")
 
     private fun read(json: String): Notice? = readNotice(newNotice(json).body, LRN)
 
@@ -106,10 +110,28 @@ class NoticePageTest {
     }
 
     @Test
-    fun `a page with values inside values without an end is no page, and no error either`() {
-        val deep = "[".repeat(50_000) + "]".repeat(50_000)
-        val first = """{ "seq": 1, "noticeId": "n-1", "kind": $deep }"""
-        readPage("[$first, ${noticeJson(2, "ACCEPTED")}]", after = 0) shouldBe null
+    fun `a notice with values inside values without an end does not stop the page`() {
+        val deepLists = "[".repeat(50_000) + "]".repeat(50_000)
+        val deepObjects = """{"a":""".repeat(50_000) + "1" + "}".repeat(50_000)
+        listOf(deepLists, deepObjects).forEach { deep ->
+            val first = """{ "seq": 1, "noticeId": "n-1", "kind": $deep }"""
+            val page = readPage("[$first, ${noticeJson(2, "ACCEPTED")}]", after = 0)
+            page.shouldNotBeNull().map { readNotice(it.body, LRN) != null } shouldBe listOf(false, true)
+        }
+    }
+
+    @Test
+    fun `brackets and quotes inside a text are no values, so nothing of it is cut`() {
+        val problem = "[{".repeat(50) + """ "Line 2" \ """ + "[".repeat(50)
+        val json = noticeJson(1, "REFUSED").replace("The importer is not known.", problem.toJsonText())
+        read(json).shouldBeInstanceOf<Notice.RefusedNotice>().problems shouldBe listOf(problem, PROBLEMS.last())
+    }
+
+    @Test
+    fun `the first and the last time that a notice can have`() {
+        fun isRead(time: String) = read(noticeJson(1, "ACCEPTED").replace(AT, time)) != null
+        listOf("2000-01-01T00:00:00Z", "9999-12-31T23:59:59Z").map(::isRead) shouldBe listOf(true, true)
+        listOf("1999-12-31T23:59:59Z", "+10000-01-01T00:00:00Z").map(::isRead) shouldBe listOf(false, false)
     }
 
     @Test

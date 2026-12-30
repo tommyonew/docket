@@ -61,6 +61,27 @@ class NoticeStoreIT : SendOrderIT() {
     }
 
     @Test
+    fun `a known id changes nothing in the notice that is stored, whatever comes with it`() {
+        fun rows() = jdbc.sql("SELECT seq, notice_id, lrn, body::text, status, why, received_at FROM notice ORDER BY 1")
+            .query()
+            .listOfRows()
+        filed()
+        collect(noticeJson(1, "ACCEPTED"), noticeJson(2, "RELEASED"))
+        apply("n-1").shouldBeInstanceOf<ApplyResult.Moved>()
+        val before = rows()
+        passes(Duration.ofHours(1))
+        collect(noticeJson(3, "REFUSED", id = "n-1"), noticeJson(4, "REFUSED", "DK000000000002", id = "n-2"))
+        rows() shouldBe before
+        notices.cursor() shouldBe 4
+    }
+
+    @Test
+    fun `the highest number of a page counts, also when it is not the last one`() {
+        collect(noticeJson(5, "ACCEPTED"), noticeJson(4, "RELEASED"))
+        notices.cursor() shouldBe 5
+    }
+
+    @Test
     fun `a reader that was slower does not move the number back`() {
         collect(noticeJson(7, "ACCEPTED"))
         collect(noticeJson(3, "RELEASED"))
@@ -153,6 +174,8 @@ class NoticeStoreIT : SendOrderIT() {
     fun `a notice that cannot be read is a conflict, and the ones after it go on`() {
         val lrn = filed()
         conflict(noticeJson(1, "LOST")) shouldBe "it cannot be read"
+        // Nobody knows what it says, so it does not prove that the office has the declaration.
+        order(lrn).status shouldBe "WAITING"
         collect(noticeJson(2, "ACCEPTED"))
         apply("n-2").shouldBeInstanceOf<ApplyResult.Moved>()
         state(lrn).shouldBeInstanceOf<Accepted>()
