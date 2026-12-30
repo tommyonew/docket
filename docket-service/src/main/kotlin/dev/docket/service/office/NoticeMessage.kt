@@ -21,7 +21,7 @@ private val NOTICE_ID = Regex("[!-~]{1,40}")
 private const val LRN_COLUMN = 22
 
 /** PostgreSQL has no year 300000, and it turns a time long before our own into another one. */
-private val POSSIBLE_TIMES = Instant.parse("2000-01-01T00:00:00Z")..Instant.parse("9999-12-31T00:00:00Z")
+private val POSSIBLE_TIMES = Instant.parse("2000-01-01T00:00:00Z")..<Instant.parse("+10000-01-01T00:00:00Z")
 
 private val READER = Json { ignoreUnknownKeys = true }
 
@@ -50,7 +50,7 @@ private data class NoticeMessage(
 
 /** Null when it is no list of notices after [after]. One that makes no sense is still in it. */
 internal fun readPage(text: String, after: Long): List<NewNotice>? = orNull {
-    val page = Json.parseToJsonElement(text).jsonArray.map { it.jsonObject.toNewNotice() }
+    val page = Json.parseToJsonElement(text.withoutDeepValues()).jsonArray.map { it.jsonObject.toNewNotice() }
     page.takeIf { notices -> notices.all { it.seq > after } }
 }
 
@@ -60,9 +60,9 @@ internal fun readNotice(body: JsonObject, lrn: Lrn): Notice? = orNull {
     val at = Instant.parse(message.at).asStored()
     require(at in POSSIBLE_TIMES) { "nothing was filed at such a time" }
     when (message.kind) {
-        NoticeMessage.Kind.ACCEPTED -> Notice.AcceptedNotice(lrn, at, Mrn(message.mrn.orEmpty()))
+        NoticeMessage.Kind.ACCEPTED -> Notice.AcceptedNotice(lrn, at, Mrn(requireNotNull(message.mrn)))
         NoticeMessage.Kind.REFUSED -> Notice.RefusedNotice(lrn, at, message.problems)
-        NoticeMessage.Kind.RELEASED -> Notice.ReleasedNotice(lrn, at, Mrn(message.mrn.orEmpty()))
+        NoticeMessage.Kind.RELEASED -> Notice.ReleasedNotice(lrn, at, Mrn(requireNotNull(message.mrn)))
     }
 }
 
@@ -86,16 +86,11 @@ private fun JsonObject.storedBody(): JsonObject {
     return Json.encodeToJsonElement(storable).jsonObject
 }
 
-/**
- * The two exceptions of a text that is no JSON, no number, no time or no value of its type. The third one comes from
- * the JSON library, which calls itself for each value inside another one, and the office decides how many there are.
- */
+/** The two exceptions of a text that is no JSON, no number, no time or no value of its type. */
 private inline fun <T> orNull(read: () -> T): T? = try {
     read()
 } catch (_: IllegalArgumentException) {
     null
 } catch (_: DateTimeException) {
-    null
-} catch (_: StackOverflowError) {
     null
 }
