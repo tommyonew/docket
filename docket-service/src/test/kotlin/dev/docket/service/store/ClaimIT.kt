@@ -23,7 +23,7 @@ class ClaimIT : SendOrderIT() {
         val claimed = orders.claim(4).single()
         claimed.order.lrn shouldBe lrn
         claimed.step shouldBe NextStep.SEND
-        Json.parseToJsonElement(claimed.body) shouldBe officeMessage(lrn.text)
+        Json.parseToJsonElement(claimed.body.json) shouldBe officeMessage(lrn.text)
         val now = NOW.plusSeconds(1)
         order(lrn) shouldBe OrderRow("WAITING", now, 0, NOW, leasedUntil = now.plus(LEASE), lastProblem = null)
     }

@@ -4,6 +4,7 @@ import dev.docket.domain.declaration.DeclarationId
 import dev.docket.domain.declaration.Filing
 import dev.docket.domain.declaration.Lrn
 import dev.docket.domain.filing.SendOrder
+import dev.docket.service.office.StoredMessage
 import dev.docket.service.office.toMessage
 import org.springframework.jdbc.core.simple.JdbcClient
 import org.springframework.stereotype.Repository
@@ -36,7 +37,7 @@ WHERE lrn = :lrn AND status = 'WAITING' AND leased_until = :leasedUntil
 """
 
 /** A send order and the stored text that goes to the office. */
-internal class DueOrder(val order: SendOrder, val body: String)
+internal class DueOrder(val order: SendOrder, val body: StoredMessage)
 
 /** The status names of 4.1. */
 internal enum class OrderStatus { WAITING, RECEIVED, WITH_PERSON }
@@ -59,7 +60,8 @@ class SendOrderRows(private val jdbc: JdbcClient) {
         return jdbc.sql(SELECT_DUE).time("now", now).param("limit", limit).query { row, _ ->
             // An LRN is made from the id and never read back from its text.
             val lrn = Lrn(DeclarationId(row.getLong("id")))
-            DueOrder(SendOrder(lrn, row.timeOrNull("first_sent_at"), row.getInt("attempts")), row.text("body"))
+            val order = SendOrder(lrn, row.timeOrNull("first_sent_at"), row.getInt("attempts"))
+            DueOrder(order, StoredMessage(row.text("body")))
         }.list()
     }
 

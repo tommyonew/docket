@@ -56,13 +56,13 @@ class OfficeClientTest {
 
     @Test
     fun `a body that the office cannot read is no reason to try again`() {
-        runBlocking { client().send("{}") } shouldBe SendResult.NotReadable
+        runBlocking { client().send(StoredMessage("{}")) } shouldBe SendResult.NotReadable
     }
 
     @Test
     fun `the body goes out as it is, letter by letter`() {
         val body = "{ \"b\": 1,  \"a\":\t\"é\" }"
-        answering(202) { runBlocking { it.send(body) } }
+        answering(202) { runBlocking { it.send(StoredMessage(body)) } }
         bodies.first() shouldBe body
     }
 

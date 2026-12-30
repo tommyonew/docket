@@ -22,8 +22,8 @@ import java.util.concurrent.CountDownLatch
 internal fun lrn(id: Long) = Lrn(DeclarationId(id))
 
 /** What the service sends for the declaration in the invented data. */
-internal fun body(id: Long): String =
-    Json.encodeToString(DeclarationMessage.serializer(), EachState(DeclarationId(id)).filing.toMessage())
+internal fun body(id: Long) =
+    StoredMessage(Json.encodeToString(DeclarationMessage.serializer(), EachState(DeclarationId(id)).filing.toMessage()))
 
 /** Only the fault that a test names, by the LRN and by how often it came. Everything else goes well. */
 internal class NamedFaults : Faults {

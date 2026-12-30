@@ -5,6 +5,7 @@ import dev.docket.domain.filing.OfficeSays
 import dev.docket.domain.filing.SendOrder
 import dev.docket.domain.filing.nextStep
 import dev.docket.domain.filing.waitAfter
+import dev.docket.service.office.StoredMessage
 import org.slf4j.LoggerFactory
 import org.springframework.transaction.support.TransactionOperations
 import java.time.Clock
@@ -20,7 +21,7 @@ private val log = LoggerFactory.getLogger(SendOrderStore::class.java)
  * A send order that one worker has until [leasedUntil]. [step] is what the worker does first, and [body] is what the
  * office gets, exactly as it was stored.
  */
-data class ClaimedOrder(val order: SendOrder, val body: String, val step: NextStep, val leasedUntil: Instant)
+data class ClaimedOrder(val order: SendOrder, val body: StoredMessage, val step: NextStep, val leasedUntil: Instant)
 
 /** How one try ended. */
 sealed interface TryResult {

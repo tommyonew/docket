@@ -50,9 +50,9 @@ class OfficeClient(private val address: OfficeAddress, private val timeout: Dura
     }
 
     /** [body] goes out as it is. After a 409 the office has this LRN already, and an LRN has only one declaration. */
-    suspend fun send(body: String): SendResult {
+    suspend fun send(body: StoredMessage): SendResult {
         val request = request("/declarations").header("Content-Type", "application/json")
-        val answer = answerTo(request.POST(BodyPublishers.ofString(body)))
+        val answer = answerTo(request.POST(BodyPublishers.ofString(body.json)))
         return when (answer.status) {
             202, 409 -> SendResult.Received
             400 -> SendResult.NotReadable
