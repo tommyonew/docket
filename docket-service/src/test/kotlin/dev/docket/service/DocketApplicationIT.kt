@@ -24,6 +24,8 @@ import dev.docket.service.store.NOW
 import dev.docket.service.store.RequestId
 import dev.docket.service.store.SendOrderRows
 import dev.docket.service.store.Stored
+import dev.docket.service.store.text
+import dev.docket.service.store.timeOrNull
 import io.grpc.ManagedChannel
 import io.grpc.ManagedChannelBuilder
 import io.grpc.Status
@@ -58,7 +60,10 @@ import java.lang.reflect.Modifier
 import java.net.InetSocketAddress
 import java.net.SocketAddress
 import java.time.Clock
+import java.time.Duration
+import java.time.Instant
 import java.util.concurrent.ArrayBlockingQueue
+import java.util.concurrent.LinkedBlockingQueue
 import java.util.concurrent.TimeUnit
 
 /** The service as it really starts, with an empty database of its own in the same container. */
@@ -72,6 +77,10 @@ class DocketApplicationIT : DatabaseIT() {
     @BeforeAll
     fun start() {
         jdbc.sql("CREATE DATABASE started").update()
+        office.faults.ofSending = { lrn, _ ->
+            arrivals += arrivalOf(lrn)
+            null
+        }
         context = startWith(office.url)
         val port = context.getBean<GrpcServerLifecycle>().port
         channel = ManagedChannelBuilder.forAddress("127.0.0.1", port).usePlaintext().build()
@@ -133,22 +142,53 @@ class DocketApplicationIT : DatabaseIT() {
     }
 
     /** Past the approval, because the amounts of today depend on the saved tariff files. */
-    private fun file(): Filing {
+    private fun file(request: String): Filing {
         val rows = context.getBean<DeclarationRows>()
         return context.getBean<TransactionOperations>().execute {
             val states = EachState(rows.nextId())
-            rows.insert(newDraft(states.draft.id, INVOICE), RequestId("r-filed"), ALEX, NOW)
+            rows.insert(newDraft(states.draft.id, INVOICE), RequestId(request), ALEX, NOW)
             rows.update(Stored(states.draft, version = 1), states.filing, ALEX, NOW)
             context.getBean<SendOrderRows>().insert(states.filing, NOW)
             states.filing
         }
     }
 
+    /** What the database says at the moment when an order reaches the office. */
+    private class Arrival(val lrn: String, val firstSentAt: Instant, val lease: Duration, val leasedOrders: Int)
+
+    private val arrivals = LinkedBlockingQueue<Arrival>()
+
+    private fun nextArrival(): Arrival = arrivals.poll(10, TimeUnit.SECONDS).shouldNotBeNull()
+
+    private fun arrivalOf(lrn: String): Arrival {
+        val leased = context.getBean<JdbcClient>()
+            .sql("SELECT lrn, first_sent_at, leased_until FROM send_order WHERE leased_until IS NOT NULL")
+            .query { row, _ ->
+                Triple(row.text("lrn"), row.timeOrNull("first_sent_at"), row.timeOrNull("leased_until"))
+            }.list()
+        val (_, firstSentAt, leasedUntil) = leased.single { it.first == lrn }
+        return Arrival(lrn, firstSentAt.shouldNotBeNull(), Duration.between(firstSentAt, leasedUntil), leased.size)
+    }
+
     @Test
     fun `a filed declaration goes to the office by itself`() {
-        val filing = file()
-        office.faults.reached.await(10, TimeUnit.SECONDS) shouldBe true
-        office.books() shouldBe listOf(officeMessage(filing.lrn.text))
+        val filing = file("r-filed")
+        nextArrival().lrn shouldBe filing.lrn.text
+        office.books().filter { it == officeMessage(filing.lrn.text) }.size shouldBe 1
+    }
+
+    @Test
+    fun `the running service works with the settings for the lease, the orders at once and the pause`() {
+        context.getBean<TransactionOperations>().executeWithoutResult { (1..5).forEach { file("r-many-$it") } }
+        val five = List(5) { nextArrival() }
+        five.map { it.lease }.distinct() shouldBe listOf(Duration.ofSeconds(30))
+        five.first().leasedOrders shouldBe 4
+        // One that is filed while the worker is still busy goes at once, so not every one has to wait for the pause.
+        val pauses = generateSequence(five.last()) {
+            file("r-pause-${it.lrn}")
+            nextArrival()
+        }.zipWithNext { one, next -> Duration.between(one.firstSentAt, next.firstSentAt) }
+        pauses.take(10).any { it >= Duration.ofMillis(900) } shouldBe true
     }
 
     @Test
